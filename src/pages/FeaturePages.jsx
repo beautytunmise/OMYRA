@@ -263,7 +263,7 @@ export function FoodIntelligence() {
       <PageHead
         eyebrow="FOOD INTELLIGENCE"
         title="Food search and comparison"
-        description="Explore structured demonstration food records and their data status."
+        description="Explore food records and compare their nutritional composition."
       />
       <div className="recipe-toolbar">
         <label className="search-box">
