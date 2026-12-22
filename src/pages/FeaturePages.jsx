@@ -1,126 +1,103 @@
 import { useEffect, useRef, useState } from "react";
-import {
-  Search,
-  Plus,
-  Trash2,
-  Bell,
-  Users,
-  Camera,
-  ShieldCheck,
-  Utensils,
-  Check,
-  ArrowRight,
-} from "lucide-react";
+import { Plus, Trash2, Bell, Search, Utensils } from "lucide-react";
 import { useStore } from "../store/useStore.js";
-import foodCollectionImage from "../assets/recipes/vegetable-stir-fry.jpg";
 import { searchFoods } from "../data/food/foodDatabase.js";
-import {
-  calculateRecipeNutrition,
-  compareNutrition,
-} from "../services/nutrition/nutritionCalculator.js";
-import { createWorker } from "tesseract.js";
+import { calculateRecipeNutrition } from "../services/nutrition/nutritionCalculator.js";
+import "./FeaturePages.css";
+
+// Pages not rewritten here come from your original file.
+export {
+  FamilyNutrition, NutriScan, FoodSubstitution, FoodStorage, NutriGapAlert,
+  RecipeCreator, NutriEducate, FoodRescue, FoodQualityWatch,
+} from "./FeaturesBase.jsx";
 
 const PageHead = ({ eyebrow, title, description }) => (
   <div className="page-head">
     <div>
-      {eyebrow && <span className="section-kicker">{eyebrow}</span>}
+      <span className="section-kicker">{eyebrow}</span>
       <h1>{title}</h1>
-      {description && <p>{description}</p>}
+      <p>{description}</p>
     </div>
   </div>
 );
 
-const cleanOcrText = (value) =>
-  value
-    .split(/\r?\n/)
-    .map((line) => line.replace(/\s+/g, " ").trim())
-    .filter((line, index, lines) => line.length > 1 && lines.indexOf(line) === index)
-    .join("\n");
+const findFood = (name) =>
+  searchFoods().find((f) => f.name.toLowerCase() === name.trim().toLowerCase());
 
-const foodTerms = [
-  "nutrition", "ingredients", "calories", "energy", "protein", "fat",
-  "carbohydrate", "carbs", "fibre", "fiber", "sodium", "serving", "food",
-];
-
-const findLocalFoodMatches = (text) => {
-  const normalized = text.toLowerCase();
-  return searchFoods()
-    .map((food) => ({
-      ...food,
-      matchScore: [food.name, ...(food.altNames || [])].reduce(
-        (score, name) => score || (normalized.includes(name.toLowerCase()) ? 1 : 0),
-        0,
-      ),
-    }))
-    .filter((food) => food.matchScore > 0)
-    .slice(0, 6);
+const energyFor = (record) => {
+  const food = findFood(record.name);
+  if (!food) return null;
+  const totals = calculateRecipeNutrition([
+    { name: food.name, qty: record.qty, unit: "g", density: food.density, nutrition: food.nutrition },
+  ]);
+  return totals.energy ?? null;
 };
 
 export function NutriTrack() {
   const records = useStore((s) => s.mealRecords);
   const add = useStore((s) => s.addMealRecord);
   const remove = useStore((s) => s.removeMealRecord);
-  const [name, setName] = useState("Jollof Rice");
-  const [qty, setQty] = useState(300);
+  const [name, setName] = useState("");
+  const [qty, setQty] = useState("300");
+
   const submit = (event) => {
     event.preventDefault();
+    if (!name.trim() || !(Number(qty) > 0)) return;
     add({
       id: "meal-" + Date.now(),
-      name,
-      qty: Number(qty) || 0,
+      name: findFood(name)?.name || name.trim(),
+      qty: Number(qty),
       unit: "g",
       createdAt: new Date().toISOString(),
     });
+    setName("");
   };
-  const total = records.reduce((sum, r) => sum + (r.qty || 0) * 3.5, 0);
+
+  const energies = records.map(energyFor);
+  const total = energies.reduce((sum, e) => sum + (e || 0), 0);
+  const missing = energies.filter((e) => e === null).length;
+
   return (
     <>
-      <PageHead
-        eyebrow="NUTRI-TRACK"
-        title="Meal records"
-        description="Track locally entered meal quantities. This demo does not make medical assessments."
-      />
+      <PageHead eyebrow="NUTRI-TRACK" title="Meal records"
+        description="Track meal quantities. This demo does not make medical assessments." />
       <div className="feature-two-column">
         <section>
           <form className="basket-form" onSubmit={submit}>
             <label>
               <span>Meal or food</span>
-              <input value={name} onChange={(e) => setName(e.target.value)} />
+              <input list="food-names" value={name} required
+                placeholder="Start typing a food" onChange={(e) => setName(e.target.value)} />
+              <datalist id="food-names">
+                {searchFoods().map((f) => <option key={f.id} value={f.name} />)}
+              </datalist>
             </label>
             <label>
               <span>Quantity (g)</span>
-              <input
-                type="number"
-                min="1"
-                value={qty}
-                onChange={(e) => setQty(e.target.value)}
-              />
+              <input type="number" min="1" inputMode="numeric" required
+                value={qty} onChange={(e) => setQty(e.target.value)} />
             </label>
-            <button className="button primary">
-              <Plus size={16} /> Add record
-            </button>
+            <button className="button primary"><Plus size={16} /> Add record</button>
           </form>
           <div className="record-list">
             {records.length === 0 ? (
               <div className="empty-state">
                 <Utensils />
                 <h3>No meal records</h3>
-                <p>Add an entry to begin this local tracking period.</p>
+                <p>Add your first meal above.</p>
               </div>
             ) : (
-              records.map((r) => (
+              records.map((r, i) => (
                 <div className="record-row" key={r.id}>
                   <div>
                     <strong>{r.name}</strong>
                     <span>
-                      {r.qty} g · {new Date(r.createdAt).toLocaleString()}
+                      {r.qty} g, {energies[i] === null ? "no energy data" : `${Math.round(energies[i])} kcal`}
+                      , {new Date(r.createdAt).toLocaleString()}
                     </span>
                   </div>
-                  <button
-                    className="icon-button danger"
-                    onClick={() => remove(r.id)}
-                    aria-label="Delete meal record"
-                  >
+                  <button className="icon-button danger" onClick={() => remove(r.id)}
+                    aria-label={`Delete ${r.name}`}>
                     <Trash2 />
                   </button>
                 </div>
@@ -129,72 +106,13 @@ export function NutriTrack() {
           </div>
         </section>
         <aside className="basket-summary">
-          <span className="section-kicker">LOCAL PERIOD TOTAL</span>
-          <h2>
-            {Math.round(total)} <small>kcal est.</small>
-          </h2>
+          <span className="section-kicker">TOTAL FOR ALL RECORDS</span>
+          <h2>{Math.round(total)} <small>kcal est.</small></h2>
           <p>
-            This value is an illustrative multiplier, not a verified nutritional
-            result.
+            Estimated from the demo food database.
+            {missing > 0 && ` ${missing} record(s) without data are not counted.`}
           </p>
         </aside>
-      </div>
-    </>
-  );
-}
-
-export function FamilyNutrition() {
-  const profiles = useStore((s) => s.familyProfiles);
-  const add = useStore((s) => s.addFamilyProfile);
-  const remove = useStore((s) => s.removeFamilyProfile);
-  const [name, setName] = useState("");
-  const submit = (event) => {
-    event.preventDefault();
-    if (!name.trim()) return;
-    add({
-      id: "family-" + Date.now(),
-      name: name.trim(),
-      preference: "Balanced",
-    });
-    setName("");
-  };
-  return (
-    <>
-      <PageHead
-        eyebrow="FAMILY NUTRITION"
-        title="Family profiles"
-        description="Create general meal-planning profiles. Avoid entering sensitive medical information."
-      />
-      <form className="basket-form family-form" onSubmit={submit}>
-        <label>
-          <span>Profile name</span>
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Household meal plan"
-          />
-        </label>
-        <button className="button primary">
-          <Users size={16} /> Add profile
-        </button>
-      </form>
-      <div className="family-grid">
-        {profiles.map((profile) => (
-          <article className="family-card" key={profile.id}>
-            <div className="profile-avatar">
-              {profile.name.slice(0, 1).toUpperCase()}
-            </div>
-            <h3>{profile.name}</h3>
-            <p>{profile.preference} preference</p>
-            <button
-              className="icon-button danger"
-              onClick={() => remove(profile.id)}
-              aria-label="Remove profile"
-            >
-              <Trash2 />
-            </button>
-          </article>
-        ))}
       </div>
     </>
   );
@@ -207,115 +125,121 @@ export function FeedingAlarm() {
   const remove = useStore((s) => s.removeReminder);
   const [label, setLabel] = useState("Breakfast");
   const [time, setTime] = useState("07:30");
+  const [message, setMessage] = useState("");
+  const fired = useRef(new Set());
+
+  useEffect(() => {
+    const check = () => {
+      const now = new Date();
+      const current = now.toTimeString().slice(0, 5);
+      reminders.forEach((r) => {
+        const key = `${r.id}-${now.toDateString()}-${r.time}`;
+        if (!r.enabled || r.time !== current || fired.current.has(key)) return;
+        fired.current.add(key);
+        setMessage(`Time for ${r.label}.`);
+        try {
+          if (window.Notification?.permission === "granted") new Notification(`Time for ${r.label}`);
+        } catch {
+          // Some mobile browsers block this; the on-page message still shows.
+        }
+      });
+    };
+    check();
+    const timer = setInterval(check, 10000);
+    return () => clearInterval(timer);
+  }, [reminders]);
+
   const submit = (event) => {
     event.preventDefault();
-    add({ id: "reminder-" + Date.now(), label, time, enabled: true });
+    if (!label.trim() || !time) return;
+    add({ id: "reminder-" + Date.now(), label: label.trim(), time, enabled: true });
+    setMessage(`Reminder set for ${time}.`);
   };
-  const requestNotifications = async () => {
+
+  const enableNotifications = async () => {
     if (!("Notification" in window)) {
-      alert(
-        "Browser notifications are not supported here. The reminder will remain visible in the app.",
-      );
+      setMessage("This browser does not support notifications. Reminders will show on this page.");
       return;
     }
-    await Notification.requestPermission();
+    const permission = await Notification.requestPermission();
+    setMessage(permission === "granted"
+      ? "Notifications are on."
+      : "Notifications are off. You can allow them in your browser settings.");
   };
+
   return (
     <>
-      <PageHead
-        eyebrow="FEEDING ALARM"
-        title="Meal reminders"
-        description="Create schedule reminders with browser notification support when available."
-      />
-      <div className="feature-two-column">
-        <section>
-          <form className="basket-form" onSubmit={submit}>
-            <label>
-              <span>Reminder</span>
-              <input value={label} onChange={(e) => setLabel(e.target.value)} />
-            </label>
-            <label>
-              <span>Time</span>
-              <input
-                type="time"
-                value={time}
-                onChange={(e) => setTime(e.target.value)}
-              />
-            </label>
-            <button className="button primary">
-              <Plus size={16} /> Add reminder
-            </button>
-          </form>
-          <button className="text-button" onClick={requestNotifications}>
-            <Bell size={15} /> Enable browser notifications
-          </button>
-          <div className="record-list">
-            {reminders.map((r) => (
-              <div className="record-row" key={r.id}>
-                <label className="toggle">
-                  <input
-                    type="checkbox"
-                    checked={r.enabled}
-                    onChange={(e) =>
-                      update(r.id, { enabled: e.target.checked })
-                    }
-                  />
-                  <i />
-                </label>
-                <div>
-                  <strong>{r.label}</strong>
-                  <span>{r.time}</span>
-                </div>
-                <button
-                  className="icon-button danger"
-                  onClick={() => remove(r.id)}
-                >
-                  <Trash2 />
-                </button>
+      <PageHead eyebrow="FEEDING ALARM" title="Meal reminders"
+        description="Reminders only sound while this page is open." />
+      <section>
+        <form className="basket-form" onSubmit={submit}>
+          <label>
+            <span>Reminder</span>
+            <input value={label} required onChange={(e) => setLabel(e.target.value)} />
+          </label>
+          <label>
+            <span>Time</span>
+            <input type="time" value={time} required onChange={(e) => setTime(e.target.value)} />
+          </label>
+          <button className="button primary"><Plus size={16} /> Add reminder</button>
+        </form>
+        <button className="text-button" onClick={enableNotifications}>
+          <Bell size={15} /> Enable browser notifications
+        </button>
+        {message && <p className="fp-message" role="status">{message}</p>}
+        <div className="record-list">
+          {reminders.length === 0 && <p>No reminders yet.</p>}
+          {reminders.map((r) => (
+            <div className="record-row" key={r.id}>
+              <label className="toggle">
+                <input type="checkbox" checked={r.enabled} aria-label={`Turn on ${r.label}`}
+                  onChange={(e) => update(r.id, { enabled: e.target.checked })} />
+                <i />
+              </label>
+              <div>
+                <strong>{r.label}</strong>
+                <span>{r.time}</span>
               </div>
-            ))}
-          </div>
-        </section>
-      </div>
+              <button className="icon-button danger" onClick={() => remove(r.id)}
+                aria-label={`Delete ${r.label}`}>
+                <Trash2 />
+              </button>
+            </div>
+          ))}
+        </div>
+      </section>
     </>
   );
 }
 
 export function FoodIntelligence() {
   const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState(searchFoods()[0]);
-  const [compare, setCompare] = useState(searchFoods()[1]);
+  const [selected, setSelected] = useState(() => searchFoods()[0]);
+  const [compare, setCompare] = useState(() => searchFoods()[1]);
   const results = searchFoods(query);
+  const show = (food, key) =>
+    food.nutrition[key] == null ? "Unavailable" : `${food.nutrition[key]} ${key === "energy" ? "kcal" : "g"}`;
+
   return (
     <>
-      <PageHead
-        eyebrow="FOOD INTELLIGENCE"
-        title="Food search and comparison"
-        description="Explore food records and compare their nutritional composition."
-      />
+      <PageHead eyebrow="FOOD INTELLIGENCE" title="Food search and comparison"
+        description="Pick a food, set it as the comparison item, then pick another." />
       <div className="recipe-toolbar">
         <label className="search-box">
           <Search />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search foods and alternatives"
-          />
+          <input type="search" value={query} aria-label="Search foods"
+            placeholder="Search foods and alternatives" onChange={(e) => setQuery(e.target.value)} />
         </label>
       </div>
       <div className="feature-two-column">
         <section className="food-results">
+          {results.length === 0 && <p>No food matches “{query}”.</p>}
           {results.map((food) => (
-            <button
-              className={selected?.id === food.id ? "active" : ""}
-              key={food.id}
-              onClick={() => setSelected(food)}
-            >
+            <button type="button" key={food.id} aria-pressed={selected.id === food.id}
+              className={selected.id === food.id ? "active" : ""} onClick={() => setSelected(food)}>
               <div>
                 <strong>{food.name}</strong>
-                <span>
-                  {food.category} · {food.preparationState}
-                </span>
+                <span>{food.category}, {food.preparationState}</span>
               </div>
               <span className="status-chip">{food.status}</span>
             </button>
@@ -323,755 +247,34 @@ export function FoodIntelligence() {
         </section>
         <aside className="nutrition-panel">
           <span className="section-kicker">SELECTED FOOD</span>
-          <h2>{selected?.name}</h2>
+          <h2>{selected.name}</h2>
           <div className="macro-list">
-            {Object.entries(selected?.nutrition || {}).map(([key, value]) => (
-              <div key={key}>
-                <span>{key}</span>
-                <strong>
-                  {value ?? "Unavailable"} {key === "energy" ? "kcal" : "g"}
-                </strong>
-              </div>
+            {Object.keys(selected.nutrition).map((key) => (
+              <div key={key}><span>{key}</span><strong>{show(selected, key)}</strong></div>
             ))}
           </div>
-          <p>Source: {selected?.sourceReference}</p>
-          <button
-            className="button cream full"
-            onClick={() => setCompare(selected)}
-          >
+          <p>Source: {selected.sourceReference}</p>
+          <button type="button" className="button cream full" onClick={() => setCompare(selected)}>
             Set comparison item
           </button>
         </aside>
       </div>
-      {compare && selected && (
-        <div className="summary-band">
-          <div>
-            <span className="section-kicker">FOOD COMPARISON</span>
-            <h2>
-              {selected.name} vs {compare.name}
-            </h2>
-            <p>
-              {Object.entries(selected.nutrition)
-                .map(
-                  ([key, value]) =>
-                    `${key}: ${value ?? "unavailable"}${key === "energy" ? " kcal" : " g"}`,
-                )
-                .join(" · ")}
-            </p>
-          </div>
+      {compare && (
+        <div className="fp-compare">
+          <table>
+            <thead>
+              <tr><th>Nutrient</th><th>{selected.name}</th><th>{compare.name}</th></tr>
+            </thead>
+            <tbody>
+              {Object.keys(selected.nutrition).map((key) => (
+                <tr key={key}>
+                  <th>{key}</th><td>{show(selected, key)}</td><td>{show(compare, key)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
-    </>
-  );
-}
-
-export function NutriScan() {
-  const [preview, setPreview] = useState("");
-  const [selectedFile, setSelectedFile] = useState(null);
-  const [status, setStatus] = useState("idle");
-  const [error, setError] = useState("");
-  const [extractedText, setExtractedText] = useState("");
-  const [labels, setLabels] = useState([]);
-  const [matchedFoods, setMatchedFoods] = useState([]);
-  const fileInputRef = useRef(null);
-
-  const customEndpoint = import.meta.env.VITE_NUTRI_SCAN_ENDPOINT;
-
-  useEffect(() => {
-    return () => {
-      if (preview) URL.revokeObjectURL(preview);
-    };
-  }, [preview]);
-
-  const resizeImage = (file) =>
-    new Promise((resolve, reject) => {
-      const image = new Image();
-      const source = URL.createObjectURL(file);
-
-      image.onload = () => {
-        const maxSize = 1600;
-        const scale = Math.min(
-          1,
-          maxSize / Math.max(image.width, image.height),
-        );
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.round(image.width * scale);
-        canvas.height = Math.round(image.height * scale);
-        canvas
-          .getContext("2d")
-          .drawImage(image, 0, 0, canvas.width, canvas.height);
-
-        canvas.toBlob(
-          (blob) => {
-            URL.revokeObjectURL(source);
-            blob
-              ? resolve(blob)
-              : reject(new Error("The selected image could not be processed."));
-          },
-          "image/jpeg",
-          0.88,
-        );
-      };
-
-      image.onerror = () => {
-        URL.revokeObjectURL(source);
-        reject(new Error("The selected image could not be read."));
-      };
-      image.src = source;
-    });
-
-  const blobToBase64 = (blob) =>
-    new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result).split(",")[1]);
-      reader.onerror = () =>
-        reject(new Error("The image could not be encoded."));
-      reader.readAsDataURL(blob);
-    });
-
-  const fileChanged = (event) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    setError("");
-    setExtractedText("");
-    setLabels([]);
-    setMatchedFoods([]);
-
-    if (!file.type.startsWith("image/")) {
-      setError("Choose a valid image file.");
-      event.target.value = "";
-      return;
-    }
-
-    if (file.size > 10 * 1024 * 1024) {
-      setError("Choose an image smaller than 10 MB.");
-      event.target.value = "";
-      return;
-    }
-
-    setSelectedFile(file);
-    setPreview(URL.createObjectURL(file));
-    setStatus("ready");
-  };
-
-  const clearScan = () => {
-    setSelectedFile(null);
-    setPreview("");
-    setStatus("idle");
-    setError("");
-    setExtractedText("");
-    setLabels([]);
-    setMatchedFoods([]);
-    if (fileInputRef.current) fileInputRef.current.value = "";
-  };
-
-  const analyseImage = async () => {
-    if (!selectedFile) {
-      setError("Select an image before analysing.");
-      return;
-    }
-
-    setStatus("analysing");
-    setError("");
-
-    try {
-      const imageBlob = await resizeImage(selectedFile);
-      let resultText = "";
-      let resultLabels = [];
-      let ocrConfidence = 0;
-
-      if (customEndpoint) {
-        const formData = new FormData();
-        formData.append("image", imageBlob, "scan.jpg");
-
-        const response = await fetch(customEndpoint, {
-          method: "POST",
-          body: formData,
-        });
-
-        if (!response.ok) {
-          throw new Error(`Image analysis failed (${response.status}).`);
-        }
-
-        const result = await response.json();
-        resultText = result.text || result.fullText || "";
-        const providerLabels = Array.isArray(result.labels)
-          ? result.labels
-          : Array.isArray(result.entities)
-            ? result.entities
-            : [];
-
-        resultLabels = providerLabels
-          .map((label) =>
-            typeof label === "string"
-              ? { name: label, score: null }
-              : {
-                  name: label.name || label.description || "",
-                  score: label.score ?? label.confidence ?? null,
-                },
-          )
-          .filter((label) => label.name);
-      } else {
-        const worker = await createWorker("eng");
-        try {
-          const result = await worker.recognize(imageBlob);
-          resultText = result.data.text?.trim() || "";
-          ocrConfidence = result.data.confidence || 0;
-        } finally {
-          await worker.terminate();
-        }
-      }
-
-      resultText = cleanOcrText(resultText);
-      const localMatches = findLocalFoodMatches(resultText);
-      const containsFoodLanguage = foodTerms.some((term) =>
-        resultText.toLowerCase().includes(term),
-      );
-
-      if (!resultText && localMatches.length === 0) {
-        throw new Error(
-          "No readable food or nutrition-label content was found. Upload a clear photo of food or a nutrition label.",
-        );
-      }
-
-      if (ocrConfidence < 18 && localMatches.length === 0 && !containsFoodLanguage) {
-        throw new Error(
-          "This image could not be verified as food content. Try a sharper, well-lit photo of the dish or its label.",
-        );
-      }
-
-      setExtractedText(resultText);
-      setLabels(resultLabels);
-
-      const textSource = [
-        resultText,
-        ...resultLabels.map((label) => label.name),
-      ]
-        .join(" ")
-        .toLowerCase();
-
-      setMatchedFoods(localMatches);
-      setStatus("complete");
-    } catch (caught) {
-      setStatus("error");
-      setError(caught?.message || "The image could not be analysed.");
-    }
-  };
-
-  return (
-    <>
-      <PageHead
-        eyebrow="NUTRI-SCAN"
-        title="Image analysis"
-        description="Read food and nutrition-label text privately in your browser, then match it against the local food database."
-      />
-
-      <div className="scan-layout">
-        <section>
-          {!preview ? (
-            <label className="scan-upload">
-              <Camera />
-              <strong>Upload a food or label image</strong>
-              <span>PNG, JPG or WEBP · Maximum 10 MB</span>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                capture="environment"
-                onChange={fileChanged}
-              />
-            </label>
-          ) : (
-            <div className="scan-preview-panel">
-              <img
-                className="scan-preview"
-                src={preview}
-                alt="Selected scan preview"
-              />
-              <div className="scan-preview-actions">
-                <button
-                  type="button"
-                  className="button secondary compact"
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  Replace image
-                </button>
-                <button
-                  type="button"
-                  className="icon-button danger"
-                  onClick={clearScan}
-                  aria-label="Remove selected image"
-                >
-                  <Trash2 />
-                </button>
-              </div>
-              <input
-                ref={fileInputRef}
-                className="scan-hidden-input"
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                capture="environment"
-                onChange={fileChanged}
-              />
-            </div>
-          )}
-
-          {error && (
-            <div className="form-error scan-error" role="alert">
-              {error}
-            </div>
-          )}
-
-          {preview && (
-            <button
-              type="button"
-              className="button primary full scan-analyse"
-              onClick={analyseImage}
-              disabled={status === "analysing"}
-            >
-              {status === "analysing" ? "Analysing image..." : "Analyse image"}
-            </button>
-          )}
-
-          {status === "complete" && (
-            <div className="scan-results">
-              {extractedText && (
-                <section>
-                  <span className="section-kicker">EXTRACTED TEXT</span>
-                  <p className="scan-extracted-text">{extractedText}</p>
-                </section>
-              )}
-
-              {labels.length > 0 && (
-                <section>
-                  <span className="section-kicker">DETECTED LABELS</span>
-                  <div className="scan-label-list">
-                    {labels.slice(0, 8).map((label) => (
-                      <span key={label.name}>
-                        {label.name}
-                        {label.score != null &&
-                          ` ${Math.round(label.score * 100)}%`}
-                      </span>
-                    ))}
-                  </div>
-                </section>
-              )}
-
-              {matchedFoods.length > 0 && (
-                <section>
-                  <span className="section-kicker">LOCAL FOOD MATCHES</span>
-                  {matchedFoods.map((food) => (
-                    <div className="scan-food-match" key={food.id}>
-                      <div>
-                        <strong>{food.name}</strong>
-                        <span>{food.category}</span>
-                      </div>
-                      <b>{food.nutrition.energy} kcal / 100g</b>
-                    </div>
-                  ))}
-                </section>
-              )}
-
-              {!extractedText &&
-                labels.length === 0 &&
-                matchedFoods.length === 0 && (
-                  <p>No readable food or nutrition information was detected.</p>
-                )}
-            </div>
-          )}
-        </section>
-      </div>
-    </>
-  );
-}
-
-export function FoodSubstitution() {
-  const [selected, setSelected] = useState(searchFoods()[0]);
-  const alternatives = searchFoods().filter(
-    (food) => food.category === selected.category && food.id !== selected.id,
-  );
-  const comparison = compareNutrition(
-    [
-      {
-        ...selected,
-        qty: selected.referenceServing,
-        unit: selected.unit,
-        nutrition: selected.nutrition,
-      },
-    ],
-    [
-      ...(alternatives[0]
-        ? [
-            {
-              ...alternatives[0],
-              qty: selected.referenceServing,
-              unit: alternatives[0].unit,
-              nutrition: alternatives[0].nutrition,
-            },
-          ]
-        : []),
-    ],
-  );
-  return (
-    <>
-      <PageHead
-        eyebrow="FOOD SUBSTITUTION"
-        title="Explore ingredient alternatives"
-        description="Compare available local records without claiming one substitute is universally healthier."
-      />
-      <div className="substitution-layout">
-        <select
-          value={selected.id}
-          onChange={(e) =>
-            setSelected(
-              searchFoods().find((food) => food.id === e.target.value) ||
-                selected,
-            )
-          }
-        >
-          {searchFoods().map((food) => (
-            <option value={food.id} key={food.id}>
-              {food.name}
-            </option>
-          ))}
-        </select>
-        {alternatives.length ? (
-          alternatives.slice(0, 4).map((food) => (
-            <article className="family-card" key={food.id}>
-              <h3>{food.name}</h3>
-              <p>
-                {food.category} · {food.preparationState}
-              </p>
-              <strong>{food.nutrition.energy} kcal / 100g</strong>
-            </article>
-          ))
-        ) : (
-          <p>No alternative with the same category is available.</p>
-        )}
-      </div>
-      <div className="education-note">
-        <strong>Comparison status</strong>
-        <p>
-          Data coverage is incomplete. Nutritional differences do not imply
-          suitability for an individual diet.
-        </p>
-        {comparison.energy && (
-          <p>
-            Energy difference:{" "}
-            {comparison.energy.difference?.toFixed(1) ?? "Unavailable"} kcal
-          </p>
-        )}
-      </div>
-    </>
-  );
-}
-
-export function FoodStorage() {
-  const [category, setCategory] = useState("Vegetables");
-  const guidance = {
-    Vegetables:
-      "Keep leafy vegetables cool and dry. Follow official local food-safety guidance for storage times.",
-    Fruits:
-      "Store whole fruit according to type; refrigerate cut fruit promptly.",
-    Protein:
-      "Keep perishable protein foods refrigerated or frozen and observe safe temperatures.",
-    Grains:
-      "Store grains in a cool, dry, sealed container to limit pests and moisture.",
-  };
-  return (
-    <>
-      <PageHead
-        eyebrow="FOOD STORAGE INTELLIGENCE"
-        title="Storage and preservation"
-        description="General food-safety education, not a guarantee of food condition."
-      />
-      <label className="search-box">
-        <select value={category} onChange={(e) => setCategory(e.target.value)}>
-          {Object.keys(guidance).map((key) => (
-            <option key={key}>{key}</option>
-          ))}
-        </select>
-      </label>
-      <div className="summary-band">
-        <div>
-          <span className="section-kicker">GENERAL GUIDANCE</span>
-          <h2>{category}</h2>
-          <p>{guidance[category]}</p>
-        </div>
-        <ShieldCheck />
-      </div>
-    </>
-  );
-}
-
-export function NutriGapAlert() {
-  const records = useStore((s) => s.mealRecords);
-  const periodRecords = records.filter((r) => r.createdAt);
-  return (
-    <>
-      <PageHead
-        eyebrow="NUTRI-GAP ALERT"
-        title="Intake pattern overview"
-        description="A transparent estimate based only on available meal records."
-      />
-      <div className="summary-band">
-        <div>
-          <span className="section-kicker">DATA SUFFICIENCY</span>
-          <h2>
-            {periodRecords.length
-              ? "Limited pattern available"
-              : "Insufficient information"}
-          </h2>
-          <p>
-            {periodRecords.length
-              ? `${periodRecords.length} local meal record(s) are available. This sample cannot establish nutrient adequacy or a medical condition.`
-              : "Add meal records to provide a period summary. No pattern can be calculated without data."}
-          </p>
-        </div>
-      </div>
-    </>
-  );
-}
-
-export function RecipeCreator() {
-  const foods = searchFoods();
-  const saveRecipe = useStore((s) => s.saveRecipe);
-  const [name, setName] = useState("");
-  const [servings, setServings] = useState(2);
-  const [ingredients, setIngredients] = useState([]);
-  const addIngredient = (food) =>
-    setIngredients((items) => [
-      ...items,
-      {
-        id: food.id + "-" + Date.now(),
-        name: food.name,
-        qty: 100,
-        unit: food.unit,
-        density: food.density,
-        nutrition: food.nutrition,
-      },
-    ]);
-  const save = (event) => {
-    event.preventDefault();
-    if (!name.trim() || !ingredients.length) return;
-    saveRecipe({
-      id: "user-" + Date.now(),
-      name: name.trim(),
-      cuisine: "User-created",
-      category: "Custom recipe",
-      time: 30,
-      servings: Number(servings) || 1,
-      image:
-        foodCollectionImage,
-      description:
-        "A locally created recipe using the available structured demo food records.",
-      status: "Illustrative demo data",
-      ingredients,
-    });
-  };
-  const totals = calculateRecipeNutrition(ingredients);
-  return (
-    <>
-      <PageHead
-        eyebrow="NUTRI-RECIPE LAB"
-        title="Create a recipe"
-        description="Build a local recipe from the demonstration food database."
-      />
-      <div className="feature-two-column">
-        <form className="profile-form" onSubmit={save}>
-          <h3>Recipe details</h3>
-          <div className="form-grid">
-            <label>
-              <span>Recipe name</span>
-              <input
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-              />
-            </label>
-            <label>
-              <span>Serving count</span>
-              <input
-                type="number"
-                min="1"
-                value={servings}
-                onChange={(e) => setServings(e.target.value)}
-              />
-            </label>
-          </div>
-          <h3>Ingredients</h3>
-          <div className="recipe-food-list">
-            {ingredients.map((item) => (
-              <div className="record-row" key={item.id}>
-                <div>
-                  <strong>{item.name}</strong>
-                </div>
-                <input
-                  type="number"
-                  min="1"
-                  value={item.qty}
-                  onChange={(e) =>
-                    setIngredients((items) =>
-                      items.map((i) =>
-                        i.id === item.id
-                          ? { ...i, qty: Number(e.target.value) || 0 }
-                          : i,
-                      ),
-                    )
-                  }
-                />
-                <button
-                  type="button"
-                  className="icon-button danger"
-                  onClick={() =>
-                    setIngredients((items) =>
-                      items.filter((i) => i.id !== item.id),
-                    )
-                  }
-                >
-                  <Trash2 />
-                </button>
-              </div>
-            ))}
-          </div>
-          <button className="button primary" type="submit">
-            <Plus size={16} /> Save recipe
-          </button>
-        </form>
-        <aside>
-          <h3>Add from food database</h3>
-          <div className="food-picker">
-            {foods.map((food) => (
-              <button
-                key={food.id}
-                onClick={() => addIngredient(food)}
-                type="button"
-              >
-                <span>{food.name}</span>
-                <Plus />
-              </button>
-            ))}
-          </div>
-          <div className="nutrition-panel">
-            <span className="section-kicker">CALCULATED ESTIMATE</span>
-            <h2>{totals.energy?.toFixed(0) ?? "Unavailable"} kcal</h2>
-            <p>Protein {totals.protein?.toFixed(1) ?? "Unavailable"} g</p>
-            <p>
-              Carbohydrates {totals.carbohydrates?.toFixed(1) ?? "Unavailable"}{" "}
-              g
-            </p>
-            <p>Fat {totals.fat?.toFixed(1) ?? "Unavailable"} g</p>
-          </div>
-        </aside>
-      </div>
-    </>
-  );
-}
-
-export function NutriEducate() {
-  const [completed, setCompleted] = useState([]);
-  const lessons = [
-    ["Reading a food label", "Ingredients and serving information", "label"],
-    ["Understanding protein", "Protein functions and food sources", "protein"],
-    ["Building a varied plate", "Food groups and meal variety", "plate"],
-  ];
-  return (
-    <>
-      <PageHead
-        eyebrow="NUTRI-EDUCATE"
-        title="Learning activities"
-        description="Short educational lessons with local completion tracking."
-      />
-      <div className="guide-grid">
-        {lessons.map(([title, description, id]) => (
-          <article className="guide-card" key={id}>
-            <div>
-              <span>Educational lesson</span>
-              <h3>{title}</h3>
-              <p>{description}</p>
-              <button
-                onClick={() =>
-                  setCompleted((items) =>
-                    items.includes(id)
-                      ? items.filter((item) => item !== id)
-                      : [...items, id],
-                  )
-                }
-              >
-                {completed.includes(id) ? (
-                  <>
-                    <Check /> Completed
-                  </>
-                ) : (
-                  <>
-                    Mark complete <ArrowRight />
-                  </>
-                )}
-              </button>
-            </div>
-          </article>
-        ))}
-      </div>
-    </>
-  );
-}
-
-export function FoodRescue() {
-  return (
-    <>
-      <PageHead
-        eyebrow="FOOD RESCUE"
-        title="Reduce food waste"
-        description="Practical general guidance, without invented donation opportunities."
-      />
-      <div className="feature-page-grid">
-        <article className="feature-page-card">
-          <h3>Plan before shopping</h3>
-          <p>
-            Check stored food, build a list and use recipe portions to reduce
-            excess purchases.
-          </p>
-        </article>
-        <article className="feature-page-card">
-          <h3>Store promptly</h3>
-          <p>
-            Cool and refrigerate perishable foods according to official local
-            food-safety guidance.
-          </p>
-        </article>
-        <article className="feature-page-card">
-          <h3>Use safe leftovers</h3>
-          <p>
-            Label, cool and reheat leftovers appropriately. Discard food that
-            may be unsafe rather than tasting to judge it.
-          </p>
-        </article>
-      </div>
-    </>
-  );
-}
-
-export function FoodQualityWatch() {
-  return (
-    <>
-      <PageHead
-        eyebrow="FOOD QUALITY WATCH"
-        title="Food quality and safety education"
-        description="General education distinguished from official product alerts."
-      />
-      <div className="summary-band">
-        <div>
-          <span className="section-kicker">CURRENT STATUS</span>
-          <h2>No verified product alert is connected</h2>
-          <p>
-            This platform does not simulate live recall or inspection data.
-            Connect an authoritative API or official source before presenting
-            product-specific alerts.
-          </p>
-        </div>
-        <ShieldCheck />
-      </div>
     </>
   );
 }

@@ -66,7 +66,7 @@ import {
   NutriEducate,
   FoodRescue,
   FoodQualityWatch,
-} from "./FeaturePages.jsx";
+} from "./FeaturesBase.jsx";
 import logo from "../assets/logo.png";
 
 const navGroups = [
