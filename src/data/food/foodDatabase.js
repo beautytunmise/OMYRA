@@ -1,0 +1,16 @@
+export const foodDatabase = [
+  {id:'rice-parboiled',name:'Parboiled rice',altNames:['long grain rice'],category:'Grains',preparationState:'cooked',region:'West Africa',referenceServing:100,unit:'g',status:'illustrative',source:'Local demonstration record',sourceReference:'Sample only - not a verified food-composition record',density:1,nutrition:{energy:360,protein:8,carbohydrates:78,fat:1.2,fibre:1}},
+  {id:'tomato-pepper',name:'Tomato and pepper blend',altNames:['tomato pepper sauce'],category:'Vegetables',preparationState:'raw',region:'West Africa',referenceServing:100,unit:'g',status:'illustrative',source:'Local demonstration record',sourceReference:'Sample only - not a verified food-composition record',density:1,nutrition:{energy:22,protein:1,carbohydrates:4.7,fat:0.3,fibre:1.3}},
+  {id:'vegetable-oil',name:'Vegetable oil',altNames:['cooking oil'],category:'Oils and fats',preparationState:'liquid',region:'Global',referenceServing:100,unit:'ml',status:'illustrative',source:'Local demonstration record',sourceReference:'Sample only - not a verified food-composition record',density:0.92,nutrition:{energy:884,protein:0,carbohydrates:0,fat:100,fibre:0}},
+  {id:'spinach',name:'Spinach',altNames:['greens'],category:'Vegetables',preparationState:'raw',region:'Global',referenceServing:100,unit:'g',status:'illustrative',source:'Local demonstration record',sourceReference:'Sample only - not a verified food-composition record',density:1,nutrition:{energy:23,protein:3,carbohydrates:3.6,fat:0.4,fibre:2}},
+  {id:'brown-rice',name:'Brown rice',altNames:['whole grain rice'],category:'Grains',preparationState:'cooked',region:'Global',referenceServing:100,unit:'g',status:'illustrative',source:'Local demonstration record',sourceReference:'Sample only - not a verified food-composition record',density:1,nutrition:{energy:123,protein:2.7,carbohydrates:25.6,fat:1,fibre:1.6}},
+  {id:'black-eyed-beans',name:'Black-eyed beans',altNames:['cowpea'],category:'Protein sources',preparationState:'cooked',region:'West Africa',referenceServing:100,unit:'g',status:'illustrative',source:'Local demonstration record',sourceReference:'Sample only - not a verified food-composition record',density:1,nutrition:{energy:118,protein:8,fibre:7.5,carbohydrates:21,fat:0.5}},
+  {id:'plantain',name:'Ripe plantain',altNames:['plantain'],category:'Fruits',preparationState:'raw',region:'West Africa',referenceServing:100,unit:'g',status:'illustrative',source:'Local demonstration record',sourceReference:'Sample only - not a verified food-composition record',density:1,nutrition:{energy:122,protein:1,carbohydrates:31.9,fat:0.3,fibre:2.3}},
+  {id:'broccoli',name:'Broccoli',altNames:['green broccoli'],category:'Vegetables',preparationState:'raw',region:'Global',referenceServing:100,unit:'g',status:'illustrative',source:'Local demonstration record',sourceReference:'Sample only - not a verified food-composition record',density:1,nutrition:{energy:34,protein:2.8,carbohydrates:6.6,fat:0.4,fibre:2.6}},
+]
+
+export function searchFoods(query = '') {
+  const term = query.trim().toLowerCase()
+  if (!term) return foodDatabase
+  return foodDatabase.filter((food) => [food.name, ...(food.altNames || [])].some((name) => name.toLowerCase().includes(term)))
+}
