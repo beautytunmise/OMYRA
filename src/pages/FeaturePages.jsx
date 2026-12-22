@@ -12,6 +12,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { useStore } from "../store/useStore.js";
+import foodCollectionImage from "../assets/recipes/vegetable-stir-fry.jpg";
 import { searchFoods } from "../data/food/foodDatabase.js";
 import {
   calculateRecipeNutrition,
@@ -866,7 +867,7 @@ export function RecipeCreator() {
       time: 30,
       servings: Number(servings) || 1,
       image:
-        "https://images.unsplash.com/photo-1498837167922-ddd27525d352?auto=format&fit=crop&w=900&q=85",
+        foodCollectionImage,
       description:
         "A locally created recipe using the available structured demo food records.",
       status: "Illustrative demo data",

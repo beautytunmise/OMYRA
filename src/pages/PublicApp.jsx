@@ -12,6 +12,8 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import logo from "../assets/logo.png";
+import efoRiroImage from "../assets/recipes/efo-riro.jpg";
+import jollofRiceImage from "../assets/recipes/jollof-rice.jpg";
 
 export default function PublicApp() {
   const [open, setOpen] = useState(false);
@@ -37,8 +39,11 @@ export default function PublicApp() {
           ))}
         </nav>
         <div className="nav-actions">
-          <Link className="button primary compact" to="/dashboard">
-            Open Tools
+          <Link className="text-link" to="/login">
+            Sign In
+          </Link>
+          <Link className="button primary compact" to="/register">
+            Get Started
           </Link>
         </div>
         <button
@@ -78,7 +83,7 @@ export default function PublicApp() {
           <div className="hero-visual">
             <div className="hero-image-wrap">
               <img
-                src="https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=1200&q=88"
+                src={efoRiroImage}
                 alt="Colourful nutritious meal"
               />
               <span className="image-credit">FOOD COMPOSITION, VISUALISED</span>
@@ -141,7 +146,7 @@ export default function PublicApp() {
             <article className="innovation-card lab">
               <div className="innovation-art">
                 <img
-                  src="https://images.unsplash.com/photo-1604329760661-e71dc83f8f26?auto=format&fit=crop&w=900&q=85"
+                  src={jollofRiceImage}
                   alt="Jollof rice"
                 />
                 <div className="dish-label">
@@ -276,8 +281,8 @@ export default function PublicApp() {
             <span>THE SCIENCE OF BETTER FOOD. EVERYWHERE.</span>
             <h2>Make your next meal an informed one.</h2>
           </div>
-          <Link className="button cream" to="/dashboard">
-            Open OMYRA <ArrowRight size={18} />
+          <Link className="button cream" to="/register">
+            Get Started <ArrowRight size={18} />
           </Link>
         </section>
       </main>

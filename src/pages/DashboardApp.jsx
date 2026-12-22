@@ -19,6 +19,7 @@ import {
   BrainCircuit,
   GraduationCap,
   BellRing,
+  UserRound,
   Search,
   Bell,
   Menu,
@@ -35,6 +36,7 @@ import {
   RotateCcw,
   ShieldCheck,
 } from "lucide-react";
+import foodCollectionImage from "../assets/recipes/vegetable-stir-fry.jpg";
 import {
   PieChart,
   Pie,
@@ -48,7 +50,7 @@ import {
 } from "recharts";
 import { recipes, calculateRecipe } from "../data/recipes.js";
 import { useStore } from "../store/useStore.js";
-import { Guide, Basket } from "./UtilityPages.jsx";
+import { Guide, Basket, Profile } from "./UtilityPages.jsx";
 import {
   NutriTrack,
   FamilyNutrition,
@@ -102,10 +104,12 @@ const navGroups = [
       [ShieldCheck, "Food Quality Watch", "quality-watch"],
     ],
   ],
+  ["ACCOUNT", [[UserRound, "Profile", "profile"]]],
 ];
 
 function Shell() {
   const [open, setOpen] = useState(false);
+  const user = useStore((s) => s.user);
   return (
     <div className="dashboard-shell">
       <aside className={open ? "sidebar open" : "sidebar"}>
@@ -164,6 +168,24 @@ function Shell() {
               <Bell />
               <i />
             </button>
+            <Link
+              className="header-profile"
+              to="/dashboard/profile"
+              aria-label="Open profile"
+            >
+              <div className="avatar">
+                {String(user.name || "OM")
+                  .split(" ")
+                  .map((part) => part[0])
+                  .join("")
+                  .slice(0, 2)
+                  .toUpperCase()}
+              </div>
+              <div>
+                <strong>{user.name}</strong>
+                <span>Member</span>
+              </div>
+            </Link>
           </div>
         </header>
         <div className="dashboard-content">
@@ -189,6 +211,7 @@ function Shell() {
             <Route path="/educate" element={<NutriEducate />} />
             <Route path="/food-rescue" element={<FoodRescue />} />
             <Route path="/quality-watch" element={<FoodQualityWatch />} />
+            <Route path="/profile" element={<Profile />} />
             <Route path="*" element={<Placeholder />} />
           </Routes>
         </div>
@@ -234,7 +257,7 @@ function Overview() {
           </button>
         </div>
         <img
-          src="https://images.unsplash.com/photo-1498837167922-ddd27525d352?auto=format&fit=crop&w=600&q=85"
+          src={foodCollectionImage}
           alt="Fresh meal ingredients"
         />
       </section>

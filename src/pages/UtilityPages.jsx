@@ -14,6 +14,11 @@ import {
   LogOut,
 } from "lucide-react";
 import { useStore } from "../store/useStore.js";
+import { authService } from "../services/auth/authService.js";
+import { signOutFirebase } from "../services/firebase/firebaseAuth.js";
+import jollofRiceImage from "../assets/recipes/jollof-rice.jpg";
+import efoRiroImage from "../assets/recipes/efo-riro.jpg";
+import beansPlantainImage from "../assets/recipes/beans-plantain.jpg";
 
 function PageHead({ eyebrow, title, description }) {
   return (
@@ -38,7 +43,7 @@ export function Guide() {
       time: "6 min",
       copy: "Protein, carbohydrate and fat provide different kinds of nutritional function and energy.",
       image:
-        "https://images.unsplash.com/photo-1490645935967-10de6ba17061?auto=format&fit=crop&w=700&q=85",
+        jollofRiceImage,
     },
     {
       title: "How to read a balanced plate",
@@ -46,7 +51,7 @@ export function Guide() {
       time: "5 min",
       copy: "A practical way to consider variety, proportion and food groups across a meal.",
       image:
-        "https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=700&q=85",
+        efoRiroImage,
     },
     {
       title: "Fibre in everyday foods",
@@ -54,7 +59,7 @@ export function Guide() {
       time: "4 min",
       copy: "Learn where fibre naturally occurs and why food diversity matters.",
       image:
-        "https://images.unsplash.com/photo-1506484389443-7f01d8d4fca3?auto=format&fit=crop&w=700&q=85",
+        beansPlantainImage,
     },
   ];
   const filtered = articles.filter(
@@ -275,6 +280,7 @@ export function Profile() {
   const savedRecipes = useStore((s) => s.savedRecipes);
   const savedTransformations = useStore((s) => s.savedTransformations);
   const update = useStore((s) => s.updateProfile);
+  const setAuthenticated = useStore((s) => s.setAuthenticated);
   const [form, setForm] = useState({
     name: stored.name || "",
     email: stored.email || "",
@@ -315,8 +321,14 @@ export function Profile() {
     ["privacy", LockKeyhole, "Privacy and account"],
   ];
 
-  const returnToPublicSite = () => {
-    navigate("/");
+  const handleLogout = async () => {
+    try {
+      await signOutFirebase();
+    } finally {
+      authService.logout();
+      setAuthenticated(false);
+      navigate("/login", { replace: true });
+    }
   };
 
   return (
@@ -460,9 +472,9 @@ export function Profile() {
               <button
                 type="button"
                 className="profile-action-link"
-                onClick={returnToPublicSite}
+                onClick={handleLogout}
               >
-                <LogOut /> Return to public site
+                <LogOut /> Logout
               </button>
             </section>
           )}

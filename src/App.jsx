@@ -1,6 +1,13 @@
 import { useEffect, useState } from "react";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  Navigate,
+  useLocation,
+} from "react-router-dom";
 import PublicApp from "./pages/PublicApp.jsx";
+import AuthApp from "./pages/AuthApp.jsx";
 import DashboardApp from "./pages/DashboardApp.jsx";
 import {
   AboutPage,
@@ -9,7 +16,18 @@ import {
   FAQPage,
   ContactPage,
 } from "./pages/PublicPages.jsx";
+import { useStore } from "./store/useStore.js";
 import omyraLogo from "./assets/OMYRA.png";
+
+function ProtectedRoute({ children }) {
+  const authenticated = useStore((state) => state.authenticated);
+  const location = useLocation();
+  return authenticated ? (
+    children
+  ) : (
+    <Navigate to="/login" replace state={{ from: location }} />
+  );
+}
 
 export default function App() {
   const [showSplash, setShowSplash] = useState(true);
@@ -49,12 +67,16 @@ export default function App() {
           <Route path="/science" element={<SciencePage />} />
           <Route path="/faq" element={<FAQPage />} />
           <Route path="/contact" element={<ContactPage />} />
-          <Route path="/login" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/login" element={<AuthApp mode="login" />} />
+          <Route path="/register" element={<AuthApp mode="register" />} />
           <Route
-            path="/register"
-            element={<Navigate to="/dashboard" replace />}
+            path="/dashboard/*"
+            element={
+              <ProtectedRoute>
+                <DashboardApp />
+              </ProtectedRoute>
+            }
           />
-          <Route path="/dashboard/*" element={<DashboardApp />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>
