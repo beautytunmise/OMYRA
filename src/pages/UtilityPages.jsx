@@ -14,7 +14,6 @@ import {
   LogOut,
 } from "lucide-react";
 import { useStore } from "../store/useStore.js";
-import { authService } from "../services/auth/authService.js";
 
 function PageHead({ eyebrow, title, description }) {
   return (
@@ -272,7 +271,6 @@ export function Basket() {
 
 export function Profile() {
   const navigate = useNavigate();
-  const setAuthenticated = useStore((s) => s.setAuthenticated);
   const stored = useStore((s) => s.user);
   const savedRecipes = useStore((s) => s.savedRecipes);
   const savedTransformations = useStore((s) => s.savedTransformations);
@@ -317,10 +315,8 @@ export function Profile() {
     ["privacy", LockKeyhole, "Privacy and account"],
   ];
 
-  const logout = () => {
-    authService.logout();
-    setAuthenticated(false);
-    navigate("/login");
+  const returnToPublicSite = () => {
+    navigate("/");
   };
 
   return (
@@ -464,23 +460,9 @@ export function Profile() {
               <button
                 type="button"
                 className="profile-action-link"
-                onClick={logout}
+                onClick={returnToPublicSite}
               >
-                <LogOut /> Log out
-              </button>
-              <button
-                type="button"
-                className="profile-action-link danger"
-                onClick={() => {
-                  if (window.confirm("Clear local OMYRA workspace data?")) {
-                    localStorage.removeItem("omyra-workspace");
-                    authService.logout();
-                    setAuthenticated(false);
-                    navigate("/login");
-                  }
-                }}
-              >
-                <LogOut /> Delete local workspace
+                <LogOut /> Return to public site
               </button>
             </section>
           )}

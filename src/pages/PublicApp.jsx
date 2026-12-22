@@ -37,11 +37,8 @@ export default function PublicApp() {
           ))}
         </nav>
         <div className="nav-actions">
-          <Link className="text-link" to="/login">
-            Sign In
-          </Link>
-          <Link className="button primary compact" to="/register">
-            Get Started
+          <Link className="button primary compact" to="/dashboard">
+            Open Tools
           </Link>
         </div>
         <button
@@ -279,8 +276,8 @@ export default function PublicApp() {
             <span>THE SCIENCE OF BETTER FOOD. EVERYWHERE.</span>
             <h2>Make your next meal an informed one.</h2>
           </div>
-          <Link className="button cream" to="/register">
-            Get Started <ArrowRight size={18} />
+          <Link className="button cream" to="/dashboard">
+            Open OMYRA <ArrowRight size={18} />
           </Link>
         </section>
       </main>

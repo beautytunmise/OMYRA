@@ -19,7 +19,6 @@ import {
   BrainCircuit,
   GraduationCap,
   BellRing,
-  UserRound,
   Search,
   Bell,
   Menu,
@@ -49,7 +48,7 @@ import {
 } from "recharts";
 import { recipes, calculateRecipe } from "../data/recipes.js";
 import { useStore } from "../store/useStore.js";
-import { Guide, Basket, Profile } from "./UtilityPages.jsx";
+import { Guide, Basket } from "./UtilityPages.jsx";
 import {
   NutriTrack,
   FamilyNutrition,
@@ -103,12 +102,10 @@ const navGroups = [
       [ShieldCheck, "Food Quality Watch", "quality-watch"],
     ],
   ],
-  ["ACCOUNT", [[UserRound, "Profile", "profile"]]],
 ];
 
 function Shell() {
   const [open, setOpen] = useState(false);
-  const user = useStore((s) => s.user);
   return (
     <div className="dashboard-shell">
       <aside className={open ? "sidebar open" : "sidebar"}>
@@ -167,20 +164,6 @@ function Shell() {
               <Bell />
               <i />
             </button>
-            <div className="header-profile">
-              <div className="avatar">
-                {String(user.name || "OM")
-                  .split(" ")
-                  .map((part) => part[0])
-                  .join("")
-                  .slice(0, 2)
-                  .toUpperCase()}
-              </div>
-              <div>
-                <strong>{user.name}</strong>
-                <span>Member</span>
-              </div>
-            </div>
           </div>
         </header>
         <div className="dashboard-content">
@@ -206,7 +189,6 @@ function Shell() {
             <Route path="/educate" element={<NutriEducate />} />
             <Route path="/food-rescue" element={<FoodRescue />} />
             <Route path="/quality-watch" element={<FoodQualityWatch />} />
-            <Route path="/profile" element={<Profile />} />
             <Route path="*" element={<Placeholder />} />
           </Routes>
         </div>
@@ -231,11 +213,10 @@ function PageHead({ eyebrow, title, description, action }) {
 
 function Overview() {
   const navigate = useNavigate();
-  const user = useStore((s) => s.user);
   return (
     <>
       <PageHead
-        title={`Welcome back, ${user.name.split(" ")[0]}`}
+        title="Welcome to OMYRA"
         description="Explore your food, understand your nutrition and make better-informed choices."
       />
       <section className="welcome-banner">

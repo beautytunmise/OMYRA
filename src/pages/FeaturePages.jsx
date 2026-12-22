@@ -684,31 +684,6 @@ export function NutriScan() {
             </div>
           )}
         </section>
-
-        <aside className="scan-status">
-          <span className="section-kicker">SERVICE STATUS</span>
-          <h2>
-            {status === "analysing"
-              ? "Analysing"
-              : visionKey || customEndpoint
-                ? "Provider ready"
-                : "Provider not configured"}
-          </h2>
-          <p>
-            {visionKey
-              ? "Google Cloud Vision processes this image for text and label detection."
-              : customEndpoint
-                ? "The configured image-analysis endpoint processes this image."
-                : "Add VITE_GOOGLE_VISION_API_KEY or VITE_NUTRI_SCAN_ENDPOINT to enable analysis."}
-          </p>
-          <div className="scan-status-note">
-            <ShieldCheck />
-            <p>
-              Images are sent only to the selected provider. Do not scan private
-              or sensitive documents.
-            </p>
-          </div>
-        </aside>
       </div>
     </>
   );
