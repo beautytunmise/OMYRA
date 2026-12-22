@@ -6,6 +6,7 @@ import {
   Link,
   useNavigate,
   useParams,
+  useSearchParams,
 } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -110,7 +111,25 @@ const navGroups = [
 
 function Shell() {
   const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
   const user = useStore((s) => s.user);
+  const navigate = useNavigate();
+  const term = search.trim().toLowerCase();
+  const matches = term ? recipes.filter((recipe) =>
+    [recipe.name, recipe.description, recipe.cuisine, recipe.category, ...recipe.ingredients.map((item) => item.name)]
+      .join(" ").toLowerCase().includes(term)
+  ).slice(0, 6) : [];
+  const suggestions = term && !matches.length ? recipes.filter((recipe) =>
+    term.split(/\s+/).some((word) => [recipe.name, recipe.description, recipe.cuisine, recipe.category, ...recipe.ingredients.map((item) => item.name)]
+      .join(" ").toLowerCase().includes(word))
+  ).slice(0, 3) : [];
+  const openSearch = (value = search) => {
+    const query = value.trim();
+    if (!query) return;
+    const exact = recipes.find((recipe) => recipe.name.toLowerCase() === query.toLowerCase());
+    setSearch("");
+    navigate(exact ? `/dashboard/recipe-lab/recipe/${exact.id}` : `/dashboard/recipe-lab/explore?search=${encodeURIComponent(query)}`);
+  };
   return (
     <div className="dashboard-shell">
       <aside className={open ? "sidebar open" : "sidebar"}>
@@ -169,9 +188,14 @@ function Shell() {
           >
             <Menu />
           </button>
-          <div className="header-search">
+          <div className="header-search search-with-results">
             <Search />
-            <input placeholder="Search recipes, ingredients..." />
+            <input value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => event.key === "Enter" && openSearch()} placeholder="Search recipes, ingredients..." aria-label="Search recipes and ingredients" />
+            {term && (matches.length || suggestions.length) > 0 && <div className="header-search-results">
+              <span>{matches.length ? "Recipes" : "Did you mean"}</span>
+              {(matches.length ? matches : suggestions).map((recipe) => <button key={recipe.id} onClick={() => openSearch(recipe.name)}>{recipe.name}<small>{recipe.cuisine}</small></button>)}
+            </div>}
+            {term && !matches.length && !suggestions.length && <div className="header-search-results"><span>No recipe found</span><p>Try a dish name, ingredient, or cuisine.</p></div>}
           </div>
           <div className="header-actions">
             <button className="icon-button" aria-label="Notifications">
@@ -353,24 +377,36 @@ function Overview() {
 }
 
 function Explore() {
-  const [query, setQuery] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [query, setQuery] = useState(searchParams.get("search") || "");
   const [category, setCategory] = useState("All");
-  const categories = [
-    "All",
-    "Nigerian Meals",
-    "West African Meals",
-    "African Cuisine",
-    "Asian Cuisine",
-    "European Cuisine",
-    "Vegetarian",
-    "High Protein",
-    "Balanced Meals",
-  ];
+  const [cuisine, setCuisine] = useState("All");
+  const categories = [...new Set(recipes.map((recipe) => recipe.category))]
+    .filter(Boolean)
+    .sort((a, b) => a.localeCompare(b));
+  const cuisines = [...new Set(recipes.map((recipe) => recipe.cuisine))]
+    .filter(Boolean)
+    .sort((a, b) => a.localeCompare(b));
+  const searchTerm = query.trim().toLowerCase();
   const filtered = recipes.filter(
     (r) =>
       (category === "All" || r.category === category) &&
-      r.name.toLowerCase().includes(query.toLowerCase()),
+      (cuisine === "All" || r.cuisine === cuisine) &&
+      (!searchTerm ||
+        [
+          r.name,
+          r.cuisine,
+          r.category,
+          r.description,
+          ...(r.ingredients || []).map((ingredient) => ingredient.name),
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase()
+          .includes(searchTerm)),
   );
+  const hasFilters = Boolean(searchTerm || category !== "All" || cuisine !== "All");
+
   return (
     <>
       <PageHead
@@ -386,21 +422,56 @@ function Explore() {
           <Search />
           <input
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => { setQuery(e.target.value); setSearchParams(e.target.value ? { search: e.target.value } : {}); }}
             placeholder="Search recipes or ingredients"
           />
         </label>
+        <label className="recipe-cuisine-filter">
+          <span>Cuisine</span>
+          <select value={cuisine} onChange={(event) => setCuisine(event.target.value)}>
+            <option value="All">All cuisines</option>
+            {cuisines.map((item) => (
+              <option key={item} value={item}>
+                {item}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
       <div className="filter-row">
-        {categories.map((c) => (
+        <button
+          className={category === "All" ? "active" : ""}
+          onClick={() => setCategory("All")}
+          aria-pressed={category === "All"}
+        >
+          All categories
+        </button>
+        {categories.map((item) => (
           <button
-            key={c}
-            className={category === c ? "active" : ""}
-            onClick={() => setCategory(c)}
+            key={item}
+            className={category === item ? "active" : ""}
+            onClick={() => setCategory(item)}
+            aria-pressed={category === item}
           >
-            {c}
+            {item}
           </button>
         ))}
+      </div>
+      <div className="recipe-results">
+        <span>{filtered.length} {filtered.length === 1 ? "recipe" : "recipes"}</span>
+        {hasFilters && (
+          <button
+            type="button"
+            className="recipe-clear-filters"
+            onClick={() => {
+              setQuery("");
+              setCategory("All");
+              setCuisine("All");
+            }}
+          >
+            <X size={14} /> Clear filters
+          </button>
+        )}
       </div>
       <div className="recipe-grid">
         {filtered.map((r) => {
@@ -412,13 +483,19 @@ function Explore() {
               </Link>
               <div className="recipe-card-body">
                 <div className="recipe-meta">
-                  <span>{r.cuisine}</span>
                   <span>
                     <Clock3 /> {r.time} min
+                  </span>
+                  <span>
+                    <Users2 /> {r.servings} servings
                   </span>
                 </div>
                 <h3>{r.name}</h3>
                 <p>{r.description}</p>
+                <div className="recipe-tags">
+                  <span>{r.category}</span>
+                  <span>{r.cuisine}</span>
+                </div>
                 <div className="nutrition-preview">
                   <span>
                     <b>{Math.round(n.energy)}</b> kcal
