@@ -18,6 +18,7 @@ import {
   calculateRecipeNutrition,
   compareNutrition,
 } from "../services/nutrition/nutritionCalculator.js";
+import { createWorker } from "tesseract.js";
 
 const PageHead = ({ eyebrow, title, description }) => (
   <div className="page-head">
@@ -28,6 +29,32 @@ const PageHead = ({ eyebrow, title, description }) => (
     </div>
   </div>
 );
+
+const cleanOcrText = (value) =>
+  value
+    .split(/\r?\n/)
+    .map((line) => line.replace(/\s+/g, " ").trim())
+    .filter((line, index, lines) => line.length > 1 && lines.indexOf(line) === index)
+    .join("\n");
+
+const foodTerms = [
+  "nutrition", "ingredients", "calories", "energy", "protein", "fat",
+  "carbohydrate", "carbs", "fibre", "fiber", "sodium", "serving", "food",
+];
+
+const findLocalFoodMatches = (text) => {
+  const normalized = text.toLowerCase();
+  return searchFoods()
+    .map((food) => ({
+      ...food,
+      matchScore: [food.name, ...(food.altNames || [])].reduce(
+        (score, name) => score || (normalized.includes(name.toLowerCase()) ? 1 : 0),
+        0,
+      ),
+    }))
+    .filter((food) => food.matchScore > 0)
+    .slice(0, 6);
+};
 
 export function NutriTrack() {
   const records = useStore((s) => s.mealRecords);
@@ -348,7 +375,6 @@ export function NutriScan() {
   const [matchedFoods, setMatchedFoods] = useState([]);
   const fileInputRef = useRef(null);
 
-  const visionKey = import.meta.env.VITE_GOOGLE_VISION_API_KEY;
   const customEndpoint = import.meta.env.VITE_NUTRI_SCAN_ENDPOINT;
 
   useEffect(() => {
@@ -446,13 +472,6 @@ export function NutriScan() {
       return;
     }
 
-    if (!visionKey && !customEndpoint) {
-      setError(
-        "Connect a provider by adding VITE_GOOGLE_VISION_API_KEY or VITE_NUTRI_SCAN_ENDPOINT.",
-      );
-      return;
-    }
-
     setStatus("analysing");
     setError("");
 
@@ -460,6 +479,7 @@ export function NutriScan() {
       const imageBlob = await resizeImage(selectedFile);
       let resultText = "";
       let resultLabels = [];
+      let ocrConfidence = 0;
 
       if (customEndpoint) {
         const formData = new FormData();
@@ -493,48 +513,32 @@ export function NutriScan() {
           )
           .filter((label) => label.name);
       } else {
-        const base64 = await blobToBase64(imageBlob);
-        const response = await fetch(
-          `https://vision.googleapis.com/v1/images:annotate?key=${encodeURIComponent(visionKey)}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              requests: [
-                {
-                  image: { content: base64 },
-                  features: [
-                    { type: "TEXT_DETECTION", maxResults: 1 },
-                    { type: "LABEL_DETECTION", maxResults: 12 },
-                  ],
-                },
-              ],
-            }),
-          },
+        const worker = await createWorker("eng");
+        try {
+          const result = await worker.recognize(imageBlob);
+          resultText = result.data.text?.trim() || "";
+          ocrConfidence = result.data.confidence || 0;
+        } finally {
+          await worker.terminate();
+        }
+      }
+
+      resultText = cleanOcrText(resultText);
+      const localMatches = findLocalFoodMatches(resultText);
+      const containsFoodLanguage = foodTerms.some((term) =>
+        resultText.toLowerCase().includes(term),
+      );
+
+      if (!resultText && localMatches.length === 0) {
+        throw new Error(
+          "No readable food or nutrition-label content was found. Upload a clear photo of food or a nutrition label.",
         );
+      }
 
-        if (!response.ok) {
-          const providerError = await response.json().catch(() => null);
-          throw new Error(
-            providerError?.error?.message ||
-              `Google Vision analysis failed (${response.status}).`,
-          );
-        }
-
-        const result = await response.json();
-        const annotation = result.responses?.[0];
-
-        if (annotation?.error) {
-          throw new Error(
-            annotation.error.message || "Provider analysis failed.",
-          );
-        }
-
-        resultText = annotation?.fullTextAnnotation?.text?.trim() || "";
-        resultLabels = (annotation?.labelAnnotations || []).map((label) => ({
-          name: label.description,
-          score: label.score,
-        }));
+      if (ocrConfidence < 18 && localMatches.length === 0 && !containsFoodLanguage) {
+        throw new Error(
+          "This image could not be verified as food content. Try a sharper, well-lit photo of the dish or its label.",
+        );
       }
 
       setExtractedText(resultText);
@@ -547,15 +551,7 @@ export function NutriScan() {
         .join(" ")
         .toLowerCase();
 
-      setMatchedFoods(
-        searchFoods()
-          .filter((food) =>
-            [food.name, ...(food.altNames || [])].some((name) =>
-              textSource.includes(name.toLowerCase()),
-            ),
-          )
-          .slice(0, 6),
-      );
+      setMatchedFoods(localMatches);
       setStatus("complete");
     } catch (caught) {
       setStatus("error");
@@ -568,7 +564,7 @@ export function NutriScan() {
       <PageHead
         eyebrow="NUTRI-SCAN"
         title="Image analysis"
-        description="Recognise food or nutrition-label text with a third-party image provider."
+        description="Read food and nutrition-label text privately in your browser, then match it against the local food database."
       />
 
       <div className="scan-layout">

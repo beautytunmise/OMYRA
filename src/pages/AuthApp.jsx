@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Eye, EyeOff, ArrowLeft } from "lucide-react";
 import { authService } from "../services/auth/authService.js";
 import { useStore } from "../store/useStore.js";
+import { upsertUserRecord } from "../services/users/userDirectory.js";
 import { firebaseConfigured } from "../services/firebase/firebaseConfig.js";
 import {
   createFirebaseAccount,
@@ -16,15 +17,18 @@ const REMEMBER_KEY = "omyra:remembered-email";
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const ERROR_MESSAGES = {
-  "auth/email-already-in-use": "An account with this email already exists. Sign in instead.",
+  "auth/email-already-in-use":
+    "An account with this email already exists. Sign in instead.",
   "auth/invalid-credential": "Email or password is incorrect.",
   "auth/wrong-password": "Email or password is incorrect.",
   "auth/user-not-found": "Email or password is incorrect.",
   "auth/invalid-email": "Enter a valid email address.",
   "auth/weak-password": "Choose a stronger password.",
   "auth/user-disabled": "This account has been disabled. Contact support.",
-  "auth/too-many-requests": "Too many attempts. Wait a few minutes, then try again.",
-  "auth/network-request-failed": "No connection. Check your internet and try again.",
+  "auth/too-many-requests":
+    "Too many attempts. Wait a few minutes, then try again.",
+  "auth/network-request-failed":
+    "No connection. Check your internet and try again.",
 };
 
 function readRememberedEmail() {
@@ -48,7 +52,8 @@ function validate(values, isRegister) {
   const errors = {};
 
   if (isRegister && !values.name.trim()) errors.name = "Enter your full name.";
-  if (!EMAIL_PATTERN.test(values.email.trim())) errors.email = "Enter a valid email address.";
+  if (!EMAIL_PATTERN.test(values.email.trim()))
+    errors.email = "Enter a valid email address.";
 
   if (!values.password) errors.password = "Enter your password.";
   else if (isRegister && values.password.length < 8)
@@ -56,7 +61,8 @@ function validate(values, isRegister) {
 
   if (isRegister && values.password !== values.confirm)
     errors.confirm = "Passwords do not match.";
-  if (isRegister && !values.terms) errors.terms = "Accept the terms to continue.";
+  if (isRegister && !values.terms)
+    errors.terms = "Accept the terms to continue.";
 
   return errors;
 }
@@ -89,7 +95,9 @@ function AuthForm({ isRegister }) {
     const email = isRegister ? "" : readRememberedEmail();
     return { name: "", email, password: "", confirm: "", terms: false };
   });
-  const [remember, setRemember] = useState(() => Boolean(readRememberedEmail()));
+  const [remember, setRemember] = useState(() =>
+    Boolean(readRememberedEmail()),
+  );
   const [errors, setErrors] = useState({});
   const [status, setStatus] = useState(null); // { type, text }
   const [showPassword, setShowPassword] = useState(false);
@@ -102,7 +110,10 @@ function AuthForm({ isRegister }) {
 
   const handleChange = (event) => {
     const { name, value, type, checked } = event.target;
-    setValues((current) => ({ ...current, [name]: type === "checkbox" ? checked : value }));
+    setValues((current) => ({
+      ...current,
+      [name]: type === "checkbox" ? checked : value,
+    }));
     setErrors((current) => ({ ...current, [name]: undefined }));
     setStatus(null);
   };
@@ -147,10 +158,16 @@ function AuthForm({ isRegister }) {
       if (!isRegister) saveRememberedEmail(remember ? email : "");
 
       updateProfile({ name: session.name, email: session.email || email });
+      await upsertUserRecord({
+        name: session.name,
+        email: session.email || email,
+      });
       setAuthenticated(true);
 
       // Return people to the page they were trying to open, if any.
-      navigate(location.state?.from?.pathname || "/dashboard", { replace: true });
+      navigate(location.state?.from?.pathname || "/dashboard", {
+        replace: true,
+      });
     } catch (caught) {
       setStatus({
         type: "error",
@@ -173,7 +190,10 @@ function AuthForm({ isRegister }) {
     }
 
     if (!firebaseConfigured) {
-      setStatus({ type: "notice", text: "Password reset is not available in demo mode." });
+      setStatus({
+        type: "notice",
+        text: "Password reset is not available in demo mode.",
+      });
       return;
     }
 
@@ -193,7 +213,9 @@ function AuthForm({ isRegister }) {
           ? sent
           : {
               type: "error",
-              text: ERROR_MESSAGES[caught?.code] || "Could not send the reset link. Try again.",
+              text:
+                ERROR_MESSAGES[caught?.code] ||
+                "Could not send the reset link. Try again.",
             },
       );
     } finally {
@@ -305,7 +327,12 @@ function AuthForm({ isRegister }) {
             />
             <span>Remember my email</span>
           </label>
-          <button type="button" className="oa-link" onClick={handlePasswordReset} disabled={busy}>
+          <button
+            type="button"
+            className="oa-link"
+            onClick={handlePasswordReset}
+            disabled={busy}
+          >
             {pending === "reset" ? "Sending link..." : "Forgot password?"}
           </button>
         </div>
@@ -313,8 +340,12 @@ function AuthForm({ isRegister }) {
 
       <button className="oa-submit" type="submit" disabled={busy}>
         {pending === "submit"
-          ? isRegister ? "Creating account..." : "Signing in..."
-          : isRegister ? "Create account" : "Sign in"}
+          ? isRegister
+            ? "Creating account..."
+            : "Signing in..."
+          : isRegister
+            ? "Create account"
+            : "Sign in"}
       </button>
 
       <p className="oa-switch">
@@ -334,12 +365,14 @@ export default function AuthApp({ mode = "login" }) {
     <main className="oa-page">
       <section className="oa-visual">
         <Link to="/" className="oa-brand">
-          <img src={logo} alt="" className="w-12 rounded-full"/>
+          <img src={logo} alt="" className="w-12 rounded-full" />
           OMYRA
         </Link>
 
         <div className="oa-intro">
-          <h1>{isRegister ? "Know what is on your plate." : "Welcome back."}</h1>
+          <h1>
+            {isRegister ? "Know what is on your plate." : "Welcome back."}
+          </h1>
           <p>
             {isRegister
               ? "Explore recipes, compare nutrition and organise your food choices."

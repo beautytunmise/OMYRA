@@ -50,6 +50,7 @@ import {
 } from "recharts";
 import { recipes, calculateRecipe } from "../data/recipes.js";
 import { useStore } from "../store/useStore.js";
+import { isAdminEmail } from "../services/users/userDirectory.js";
 import { Guide, Basket, Profile } from "./UtilityPages.jsx";
 import {
   NutriTrack,
@@ -142,6 +143,15 @@ function Shell() {
               ))}
             </div>
           ))}
+          {isAdminEmail(user.email) && (
+            <div className="nav-group">
+              <span>ADMINISTRATION</span>
+              <NavLink to="/admin" onClick={() => setOpen(false)}>
+                <ShieldCheck />
+                <em>User directory</em>
+              </NavLink>
+            </div>
+          )}
         </nav>
       </aside>
       {open && (
@@ -256,10 +266,7 @@ function Overview() {
             Explore recipes <ArrowRight size={17} />
           </button>
         </div>
-        <img
-          src={foodCollectionImage}
-          alt="Fresh meal ingredients"
-        />
+        <img src={foodCollectionImage} alt="Fresh meal ingredients" />
       </section>
       <section className="dashboard-section">
         <div className="dashboard-section-head">

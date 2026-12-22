@@ -9,6 +9,7 @@ import {
 import PublicApp from "./pages/PublicApp.jsx";
 import AuthApp from "./pages/AuthApp.jsx";
 import DashboardApp from "./pages/DashboardApp.jsx";
+import AdminApp from "./pages/AdminApp.jsx";
 import {
   AboutPage,
   FeaturesPage,
@@ -17,11 +18,44 @@ import {
   ContactPage,
 } from "./pages/PublicPages.jsx";
 import { useStore } from "./store/useStore.js";
+import {
+  isAdminEmail,
+  upsertUserRecord,
+} from "./services/users/userDirectory.js";
 import omyraLogo from "./assets/OMYRA.png";
+
+function AdminRoute({ children }) {
+  const authenticated = useStore((state) => state.authenticated);
+  const user = useStore((state) => state.user);
+  const location = useLocation();
+
+  if (!authenticated) {
+    return <Navigate to="/login" replace state={{ from: location }} />;
+  }
+
+  if (!isAdminEmail(user.email)) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  return children;
+}
 
 function ProtectedRoute({ children }) {
   const authenticated = useStore((state) => state.authenticated);
+  const user = useStore((state) => state.user);
   const location = useLocation();
+
+  useEffect(() => {
+    if (!authenticated) return undefined;
+
+    upsertUserRecord(user);
+    const interval = window.setInterval(
+      () => upsertUserRecord(user),
+      5 * 60 * 1000,
+    );
+    return () => window.clearInterval(interval);
+  }, [authenticated, user]);
+
   return authenticated ? (
     children
   ) : (
@@ -69,6 +103,14 @@ export default function App() {
           <Route path="/contact" element={<ContactPage />} />
           <Route path="/login" element={<AuthApp mode="login" />} />
           <Route path="/register" element={<AuthApp mode="register" />} />
+          <Route
+            path="/admin"
+            element={
+              <AdminRoute>
+                <AdminApp />
+              </AdminRoute>
+            }
+          />
           <Route
             path="/dashboard/*"
             element={
