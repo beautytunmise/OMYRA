@@ -176,6 +176,12 @@ export default function AdminApp() {
                       Loading users...
                     </td>
                   </tr>
+                ) : error ? (
+                  <tr>
+                    <td colSpan="4" className="admin-empty">
+                      User list unavailable. Check Firebase Firestore access.
+                    </td>
+                  </tr>
                 ) : filteredUsers.length ? (
                   filteredUsers.map((item) => {
                     const admin = isAdminEmail(item.email);

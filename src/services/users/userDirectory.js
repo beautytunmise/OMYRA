@@ -99,17 +99,14 @@ export const getUserDirectory = async () => {
       };
     });
 
-    if (remoteUsers.length) {
-      saveLocalUsers(remoteUsers);
-      return remoteUsers.sort((a, b) => {
-        if (!a.lastSeen) return 1;
-        if (!b.lastSeen) return -1;
-        return new Date(b.lastSeen) - new Date(a.lastSeen);
-      });
-    }
+    saveLocalUsers(remoteUsers);
+    return remoteUsers.sort((a, b) => {
+      if (!a.lastSeen) return 1;
+      if (!b.lastSeen) return -1;
+      return new Date(b.lastSeen) - new Date(a.lastSeen);
+    });
   } catch (error) {
     console.warn("User directory could not be loaded from Firestore.", error);
+    throw error;
   }
-
-  return localUsers;
 };
