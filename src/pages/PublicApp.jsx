@@ -283,7 +283,7 @@ export default function PublicApp() {
       </main>
       <footer className="footer">
         <div className="brand light">
-          <span className="brand-mark">O</span>
+          <img src={logo} className="w-12" />
           <span>OMYRA</span>
         </div>
         <p>Global Food & Nutritional Intelligence</p>
