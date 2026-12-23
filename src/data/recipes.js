@@ -7,6 +7,8 @@ import akaraImage from '../assets/recipes/akara.jpg'
 import egusiImage from '../assets/recipes/egusi-soup.jpg'
 import suyaImage from '../assets/recipes/suya.jpg'
 import { moreRecipes } from './moreRecipes.js'
+import { calculateRecipeNutrition } from '../services/nutrition/nutritionCalculator.js'
+import { convertToGrams } from '../services/nutrition/unitConverter.js'
 
 export const recipes = [
 {id:'jollof-rice',name:'Jollof Rice',cuisine:'West African',category:'Rice dishes',time:60,servings:4,image:'https://images.unsplash.com/photo-1604329760661-e71dc83f8f26?auto=format&fit=crop&w=900&q=85',description:'West African one-pot rice cooked in seasoned tomato, onion and pepper base, served with chicken.',status:'Traditional dish',ingredients:[{id:'rice',name:'Parboiled long-grain rice',qty:300,unit:'g',nutrition:{energy:1080,protein:24,carbs:234,fat:3.6,fibre:3}},{id:'tomato',name:'Tomatoes, onion and red pepper',qty:400,unit:'g',nutrition:{energy:104,protein:4.4,carbs:22,fat:.8,fibre:6}},{id:'oil',name:'Vegetable oil',qty:30,unit:'ml',nutrition:{energy:265,protein:0,carbs:0,fat:30,fibre:0}},{id:'chicken',name:'Roasted chicken thigh',qty:400,unit:'g',nutrition:{energy:836,protein:104,carbs:0,fat:44,fibre:0}}]},
@@ -21,6 +23,27 @@ export const recipes = [
 ]
 
 const localImages = { 'jollof-rice': jollofRiceImage, 'efo-riro': efoRiroImage, 'beans-plantain': beansPlantainImage, 'moi-moi': moiMoiImage, 'vegetable-stir-fry': stirFryImage, akara: akaraImage, 'egusi-soup': egusiImage, suya: suyaImage }
-recipes.forEach((recipe) => { if (localImages[recipe.id]) recipe.image = localImages[recipe.id] })
-import { calculateRecipeNutrition } from '../services/nutrition/nutritionCalculator.js'
+const normalizeIngredientNutrition = (ingredient) => {
+	const grams = convertToGrams(ingredient.qty, ingredient.unit || 'g', ingredient.density ?? 1)
+	if (!Number.isFinite(grams) || grams <= 0) return ingredient
+	const scale = 100 / grams
+	return {
+		...ingredient,
+		nutrition: Object.fromEntries(Object.entries(ingredient.nutrition || {}).map(([key, value]) => [
+			key,
+			typeof value === 'number' ? value * scale : value,
+		])),
+	}
+}
+
+recipes.forEach((recipe) => {
+	recipe.ingredients = recipe.ingredients.map(normalizeIngredientNutrition)
+	if (localImages[recipe.id]) recipe.image = localImages[recipe.id]
+})
+
 export const calculateRecipe = (ingredients) => { const totals=calculateRecipeNutrition(ingredients); return {energy:totals.energy??0,protein:totals.protein??0,carbs:totals.carbohydrates??0,fat:totals.fat??0,fibre:totals.fibre??0} }
+export const calculateRecipePerServing = (recipe) => {
+	const totals = calculateRecipe(recipe.ingredients)
+	const servings = Math.max(Number(recipe.servings) || 1, 1)
+	return Object.fromEntries(Object.entries(totals).map(([key, value]) => [key, value / servings]))
+}

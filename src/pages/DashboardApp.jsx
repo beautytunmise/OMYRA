@@ -49,7 +49,7 @@ import {
   YAxis,
   Tooltip,
 } from "recharts";
-import { recipes, calculateRecipe } from "../data/recipes.js";
+import { recipes, calculateRecipe, calculateRecipePerServing } from "../data/recipes.js";
 import { useStore } from "../store/useStore.js";
 import { isAdminEmail } from "../services/users/userDirectory.js";
 import { Guide, Basket, Profile } from "./UtilityPages.jsx";
@@ -378,17 +378,22 @@ function Overview() {
 
 function Explore() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [query, setQuery] = useState(searchParams.get("search") || "");
+  const query = searchParams.get("search") || "";
   const [category, setCategory] = useState("All");
   const [cuisine, setCuisine] = useState("All");
-  const categories = [...new Set(recipes.map((recipe) => recipe.category))]
+  const savedRecipes = useStore((s) => s.savedRecipes);
+  const availableRecipes = [
+    ...recipes,
+    ...savedRecipes.filter((saved) => !recipes.some((recipe) => recipe.id === saved.id)),
+  ];
+  const categories = [...new Set(availableRecipes.map((recipe) => recipe.category))]
     .filter(Boolean)
     .sort((a, b) => a.localeCompare(b));
-  const cuisines = [...new Set(recipes.map((recipe) => recipe.cuisine))]
+  const cuisines = [...new Set(availableRecipes.map((recipe) => recipe.cuisine))]
     .filter(Boolean)
     .sort((a, b) => a.localeCompare(b));
   const searchTerm = query.trim().toLowerCase();
-  const filtered = recipes.filter(
+  const filtered = availableRecipes.filter(
     (r) =>
       (category === "All" || r.category === category) &&
       (cuisine === "All" || r.cuisine === cuisine) &&
@@ -422,7 +427,13 @@ function Explore() {
           <Search />
           <input
             value={query}
-            onChange={(e) => { setQuery(e.target.value); setSearchParams(e.target.value ? { search: e.target.value } : {}); }}
+            onChange={(event) => {
+              const nextParams = new URLSearchParams(searchParams);
+              const nextQuery = event.target.value;
+              if (nextQuery.trim()) nextParams.set("search", nextQuery);
+              else nextParams.delete("search");
+              setSearchParams(nextParams, { replace: true });
+            }}
             placeholder="Search recipes or ingredients"
           />
         </label>
@@ -464,9 +475,9 @@ function Explore() {
             type="button"
             className="recipe-clear-filters"
             onClick={() => {
-              setQuery("");
               setCategory("All");
               setCuisine("All");
+              setSearchParams({}, { replace: true });
             }}
           >
             <X size={14} /> Clear filters
@@ -475,7 +486,7 @@ function Explore() {
       </div>
       <div className="recipe-grid">
         {filtered.map((r) => {
-          const n = calculateRecipe(r.ingredients);
+          const n = calculateRecipePerServing(r);
           return (
             <article className="recipe-card" key={r.id}>
               <Link to={`/dashboard/recipe-lab/recipe/${r.id}`}>
@@ -497,6 +508,7 @@ function Explore() {
                   <span>{r.cuisine}</span>
                 </div>
                 <div className="nutrition-preview">
+                  <span className="nutrition-basis">PER SERVING</span>
                   <span>
                     <b>{Math.round(n.energy)}</b> kcal
                   </span>
@@ -531,10 +543,14 @@ function Explore() {
 
 function RecipeDetails() {
   const { id } = useParams();
-  const r = recipes.find((x) => x.id === id) || recipes[0];
+  const savedRecipes = useStore((s) => s.savedRecipes);
+  const r = recipes.find((x) => x.id === id) || savedRecipes.find((x) => x.id === id) || recipes[0];
   const setSelected = useStore((s) => s.setSelectedRecipe);
+  const isSaved = savedRecipes.some((recipe) => recipe.id === r.id);
+  const saveRecipe = useStore((s) => s.saveRecipe);
+  const removeSavedRecipe = useStore((s) => s.removeSavedRecipe);
   useEffect(() => setSelected(r), [id, r, setSelected]);
-  const n = calculateRecipe(r.ingredients);
+  const n = calculateRecipePerServing(r);
   return (
     <>
       <Link className="back-link" to="/dashboard/recipe-lab/explore">
@@ -558,9 +574,12 @@ function RecipeDetails() {
           </div>
           <button
             className="button secondary"
-            onClick={() => useStore.getState().saveRecipe(r)}
+            type="button"
+            aria-pressed={isSaved}
+            aria-label={isSaved ? `Remove ${r.name} from saved recipes` : `Save ${r.name}`}
+            onClick={() => isSaved ? removeSavedRecipe(r.id) : saveRecipe(r)}
           >
-            Save recipe
+            <Bookmark size={15} /> {isSaved ? "Saved" : "Save recipe"}
           </button>{" "}
           <Link className="button primary" to="/dashboard/transform">
             Transform this recipe <ArrowRight size={17} />
@@ -586,7 +605,7 @@ function RecipeDetails() {
           </div>
         </section>
         <aside className="nutrition-panel">
-          <span className="section-kicker">ESTIMATED SUMMARY</span>
+          <span className="section-kicker">ESTIMATE PER SERVING</span>
           <h2>
             {Math.round(n.energy)} <small>kcal</small>
           </h2>
@@ -620,7 +639,7 @@ function RecipeDetails() {
 
 function Nutrition() {
   const r = recipes[0];
-  const n = calculateRecipe(r.ingredients);
+  const n = calculateRecipePerServing(r);
   const data = [
     { name: "Protein", value: n.protein },
     { name: "Carbs", value: n.carbs },
@@ -632,11 +651,11 @@ function Nutrition() {
       <PageHead
         eyebrow="NUTRI-RECIPE LAB"
         title="Nutritional breakdown"
-        description="Illustrative composition for Jollof Rice. Values are estimates."
+        description={`Illustrative per-serving composition for ${r.name}. Values are estimates.`}
       />
       <div className="nutrition-overview">
         <article>
-          <span>Total energy</span>
+          <span>Energy per serving</span>
           <strong>{Math.round(n.energy)} kcal</strong>
         </article>
         <article>
@@ -675,7 +694,7 @@ function Nutrition() {
           </div>
         </article>
         <article>
-          <h3>Ingredient contribution</h3>
+          <h3>Ingredient contribution · full recipe</h3>
           <div className="chart-box">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
@@ -715,7 +734,8 @@ function Placeholder() {
 
 function useSelectedRecipe() {
   const id = useStore((s) => s.selectedRecipeId);
-  return recipes.find((r) => r.id === id) || recipes[0];
+  const savedRecipes = useStore((s) => s.savedRecipes);
+  return recipes.find((r) => r.id === id) || savedRecipes.find((r) => r.id === id) || recipes[0];
 }
 function Transform() {
   const r = useSelectedRecipe();

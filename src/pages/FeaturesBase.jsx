@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   Search,
   Plus,
@@ -11,11 +12,13 @@ import {
   Check,
   ArrowRight,
   ArrowLeftRight,
+  RefreshCw,
 } from "lucide-react";
 import { useStore } from "../store/useStore.js";
 import foodCollectionImage from "../assets/recipes/vegetable-stir-fry.jpg";
 import { searchFoods } from "../data/food/foodDatabase.js";
 import {
+  calculateNutritionPerServing,
   calculateRecipeNutrition,
   compareNutrition,
 } from "../services/nutrition/nutritionCalculator.js";
@@ -870,30 +873,126 @@ export function FoodStorage() {
 
 export function NutriGapAlert() {
   const records = useStore((s) => s.mealRecords);
-  const periodRecords = records.filter((r) => r.createdAt);
+  const foods = searchFoods();
+  const nutrients = [
+    ["Energy", "energy", "kcal"],
+    ["Protein", "protein", "g"],
+    ["Carbohydrates", "carbohydrates", "g"],
+    ["Fat", "fat", "g"],
+    ["Fibre", "fibre", "g"],
+  ];
+  const analyzedRecords = records.map((record) => {
+    const name = String(record.name || "").trim().toLowerCase();
+    const food = foods.find((item) => [item.name, ...(item.altNames || [])]
+      .some((foodName) => foodName.toLowerCase() === name));
+    const quantity = Number(record.qty);
+    const validQuantity = Number.isFinite(quantity) && quantity > 0;
+    const totals = food && validQuantity
+      ? calculateRecipeNutrition([{
+          ...food,
+          qty: quantity,
+          unit: record.unit || "g",
+        }])
+      : null;
+    return { ...record, food, totals };
+  });
+  const matchedRecords = analyzedRecords.filter((record) => record.totals);
+  const unmatchedRecords = analyzedRecords.filter((record) => !record.totals);
+  const coverage = records.length ? Math.round((matchedRecords.length / records.length) * 100) : 0;
+  const loggedDays = new Set(records.map((record) => {
+    const timestamp = Date.parse(record.createdAt);
+    return Number.isFinite(timestamp) ? new Date(timestamp).toDateString() : null;
+  }).filter(Boolean)).size;
+  const matchedDays = new Set(matchedRecords.map((record) => {
+    const timestamp = Date.parse(record.createdAt);
+    return Number.isFinite(timestamp) ? new Date(timestamp).toDateString() : null;
+  }).filter(Boolean)).size;
+  const totals = nutrients.reduce((result, [, key]) => {
+    result[key] = matchedRecords.reduce((sum, record) => sum + (record.totals[key] ?? 0), 0);
+    return result;
+  }, {});
+  const formatNutrient = (value, key) =>
+    typeof value === "number"
+      ? value.toLocaleString(undefined, { maximumFractionDigits: key === "energy" ? 0 : 1 })
+      : "Unavailable";
+  const statusTitle = !records.length
+    ? "No meal data to assess"
+    : unmatchedRecords.length
+      ? "Some food records need a reference match"
+      : "All saved foods matched to reference data";
+
   return (
-    <>
+    <div className="gap-alert-page">
       <PageHead
         eyebrow="NUTRI-GAP ALERT"
-        title="Intake pattern overview"
-        description="A transparent estimate based only on available meal records."
+        title="Nutrition data coverage"
+        description="Review what your saved meal records can estimate, and where the data is incomplete."
       />
-      <div className="summary-band">
+
+      <section className={`gap-alert-status${unmatchedRecords.length ? " has-gaps" : ""}`} aria-live="polite">
         <div>
-          <span className="section-kicker">DATA SUFFICIENCY</span>
-          <h2>
-            {periodRecords.length
-              ? "Limited pattern available"
-              : "Insufficient information"}
-          </h2>
-          <p>
-            {periodRecords.length
-              ? `${periodRecords.length} local meal record(s) are available. This sample cannot establish nutrient adequacy or a medical condition.`
-              : "Add meal records to provide a period summary. No pattern can be calculated without data."}
-          </p>
+          <span className="section-kicker">RECORD MATCHING</span>
+          <h2>{statusTitle}</h2>
+          <p>{!records.length
+            ? "Log meals in Nutri-Track to create a reference-based summary. No intake pattern is inferred from an empty log."
+            : `${matchedRecords.length} of ${records.length} saved meal entries match a food reference. Unmatched entries are excluded from nutrient estimates.`}</p>
+          {!records.length && <Link className="gap-alert-link" to="/dashboard/track">Open Nutri-Track <ArrowRight size={15} /></Link>}
         </div>
+        <div className="gap-alert-score"><strong>{coverage}%</strong><span>matched records</span></div>
+      </section>
+
+      <section className="gap-alert-stats" aria-label="Meal data summary">
+        <article><span>MEAL ENTRIES</span><strong>{records.length}</strong><p>All saved records</p></article>
+        <article><span>LOGGED DAYS</span><strong>{loggedDays}</strong><p>Distinct dates recorded</p></article>
+        <article><span>UNMATCHED</span><strong>{unmatchedRecords.length}</strong><p>Not included in estimates</p></article>
+      </section>
+
+      <div className="gap-alert-content">
+        <section className="gap-alert-nutrients">
+          <div className="gap-alert-heading">
+            <div><span className="section-kicker">ESTIMATED INTAKE</span><h2>Known nutrient totals</h2></div>
+            <span>Matched entries only</span>
+          </div>
+          <div className="gap-alert-table-wrap">
+            <table className="gap-alert-table">
+              <thead><tr><th scope="col">Nutrient</th><th scope="col">All matched entries</th><th scope="col">Per matched logged day</th></tr></thead>
+              <tbody>{nutrients.map(([label, key, unit]) => (
+                <tr key={key}>
+                  <th scope="row">{label}</th>
+                  <td data-label="All matched entries">{matchedRecords.length ? formatNutrient(totals[key], key) : "—"} <small>{matchedRecords.length ? unit : ""}</small></td>
+                  <td data-label="Per matched logged day">{matchedDays ? formatNutrient(totals[key] / matchedDays, key) : "—"} <small>{matchedDays ? unit : ""}</small></td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+          <p className="gap-alert-footnote">Per-day values include only days with at least one matched food. Unmatched meals and unrecorded foods are not counted.</p>
+        </section>
+
+        <aside className="gap-alert-limitations">
+          <span className="section-kicker">DATA LIMITATIONS</span>
+          <h2>What this alert can tell you</h2>
+          <ul>
+            <li>It estimates energy, protein, carbohydrates, fat, and fibre from matched food references.</li>
+            <li>The current records do not contain complete micronutrient values, so iron, calcium, sodium, and potassium gaps cannot be assessed.</li>
+            <li>Food matches and logged quantities do not establish dietary adequacy or diagnose a deficiency.</li>
+          </ul>
+          <a href="https://fdc.nal.usda.gov/" target="_blank" rel="noreferrer">USDA FoodData Central reference <ArrowRight size={14} /></a>
+        </aside>
       </div>
-    </>
+
+      {unmatchedRecords.length > 0 && (
+        <section className="gap-alert-unmatched">
+          <div className="gap-alert-heading"><div><span className="section-kicker">NEEDS REVIEW</span><h2>Unmatched meal entries</h2></div><span>{unmatchedRecords.length} excluded</span></div>
+          <ul>{unmatchedRecords.slice(0, 6).map((record) => <li key={record.id}><strong>{record.name || "Unnamed food"}</strong><span>{record.qty} {record.unit || "g"}</span></li>)}</ul>
+          {unmatchedRecords.length > 6 && <p>And {unmatchedRecords.length - 6} more unmatched entries.</p>}
+        </section>
+      )}
+
+      <section className="gap-alert-source-note">
+        <ShieldCheck size={18} />
+        <p>Reference values are generic estimates per 100 g and vary by variety, brand, preparation, and logged portion. Use product labels or a qualified professional for individualized guidance.</p>
+      </section>
+    </div>
   );
 }
 
@@ -903,6 +1002,7 @@ export function RecipeCreator() {
   const [name, setName] = useState("");
   const [servings, setServings] = useState(2);
   const [ingredients, setIngredients] = useState([]);
+  const [savedRecipeId, setSavedRecipeId] = useState("");
   const addIngredient = (food) =>
     setIngredients((items) => [
       ...items,
@@ -918,8 +1018,9 @@ export function RecipeCreator() {
   const save = (event) => {
     event.preventDefault();
     if (!name.trim() || !ingredients.length) return;
+    const id = "user-" + Date.now();
     saveRecipe({
-      id: "user-" + Date.now(),
+      id,
       name: name.trim(),
       cuisine: "User-created",
       category: "Custom recipe",
@@ -932,8 +1033,9 @@ export function RecipeCreator() {
       status: "Illustrative demo data",
       ingredients,
     });
+    setSavedRecipeId(id);
   };
-  const totals = calculateRecipeNutrition(ingredients);
+  const totals = calculateNutritionPerServing(ingredients, servings);
   return (
     <>
       <PageHead
@@ -1001,6 +1103,7 @@ export function RecipeCreator() {
           <button className="button primary" type="submit">
             <Plus size={16} /> Save recipe
           </button>
+          {savedRecipeId && <p className="saved-message" role="status">Recipe saved locally. <Link to={`/dashboard/recipe-lab/recipe/${savedRecipeId}`}>View recipe</Link></p>}
         </form>
         <aside>
           <h3>Add from food database</h3>
@@ -1017,7 +1120,7 @@ export function RecipeCreator() {
             ))}
           </div>
           <div className="nutrition-panel">
-            <span className="section-kicker">CALCULATED ESTIMATE</span>
+            <span className="section-kicker">ESTIMATE PER SERVING</span>
             <h2>{totals.energy?.toFixed(0) ?? "Unavailable"} kcal</h2>
             <p>Protein {totals.protein?.toFixed(1) ?? "Unavailable"} g</p>
             <p>
@@ -1198,25 +1301,154 @@ export function FoodRescue() {
 }
 
 export function FoodQualityWatch() {
+  const [records, setRecords] = useState([]);
+  const [feedDate, setFeedDate] = useState("");
+  const [status, setStatus] = useState("loading");
+  const [error, setError] = useState("");
+  const [query, setQuery] = useState("");
+  const [classification, setClassification] = useState("All classes");
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("https://api.fda.gov/food/enforcement.json?limit=20&sort=report_date:desc", {
+      signal: controller.signal,
+    })
+      .then((response) => {
+        if (!response.ok) throw new Error(`FDA data request failed (${response.status}).`);
+        return response.json();
+      })
+      .then((payload) => {
+        setRecords(Array.isArray(payload.results) ? payload.results : []);
+        setFeedDate(payload.meta?.last_updated || "");
+        setStatus("ready");
+        setError("");
+      })
+      .catch((requestError) => {
+        if (requestError.name === "AbortError") return;
+        setStatus("error");
+        setError(requestError.message || "The FDA data feed could not be reached.");
+      });
+    return () => controller.abort();
+  }, [refreshKey]);
+
+  const searchTerm = query.trim().toLowerCase();
+  const filteredRecords = records.filter((record) => {
+    const recordClass = record.classification || "Not yet classified";
+    const matchesClass = classification === "All classes" || recordClass === classification;
+    const searchable = [
+      record.product_description,
+      record.reason_for_recall,
+      record.recalling_firm,
+      record.distribution_pattern,
+      record.code_info,
+      record.recall_number,
+      record.city,
+      record.state,
+    ].filter(Boolean).join(" ").toLowerCase();
+    return matchesClass && (!searchTerm || searchable.includes(searchTerm));
+  });
+  const classOneCount = records.filter((record) => record.classification === "Class I").length;
+  const refresh = () => {
+    setStatus("loading");
+    setError("");
+    setRefreshKey((key) => key + 1);
+  };
+
+  const formatDate = (value) => {
+    const digits = String(value || "");
+    if (!/^\d{8}$/.test(digits)) return "Date unavailable";
+    const date = new Date(`${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}T00:00:00`);
+    return date.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+  };
+
   return (
-    <>
+    <div className="quality-watch-page">
       <PageHead
         eyebrow="FOOD QUALITY WATCH"
-        title="Food quality and safety education"
-        description="General education distinguished from official product alerts."
+        title="FDA food enforcement reports"
+        description="Browse recent U.S. food recall records from the FDA dataset. Check official notices for current consumer instructions."
       />
-      <div className="summary-band">
+
+      <section className="quality-feed-banner" aria-label="FDA dataset status">
         <div>
-          <span className="section-kicker">CURRENT STATUS</span>
-          <h2>No verified product alert is connected</h2>
-          <p>
-            This platform does not simulate live recall or inspection data.
-            Connect an authoritative API or official source before presenting
-            product-specific alerts.
-          </p>
+          <span className="section-kicker">UNITED STATES · FDA RECALL ENTERPRISE SYSTEM</span>
+          <h2>Published food enforcement records</h2>
+          <p>Records are updated weekly and may not reflect a recall's current lifecycle. This feed is a reference, not a real-time safety alert.</p>
+          <a href="https://www.fda.gov/safety/recalls-market-withdrawals-safety-alerts" target="_blank" rel="noreferrer">View current FDA recall notices <ArrowRight size={14} /></a>
         </div>
-        <ShieldCheck />
+        <div className="quality-feed-metrics">
+          <article><span>RECORDS LOADED</span><strong>{records.length}</strong></article>
+          <article><span>CLASS I IN THIS SET</span><strong>{classOneCount}</strong></article>
+          <article><span>FDA DATA AS OF</span><strong>{feedDate ? formatDate(feedDate.replaceAll("-", "")) : "—"}</strong></article>
+        </div>
+      </section>
+
+      <div className="quality-toolbar">
+        <label className="search-box">
+          <Search />
+          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search product, firm, lot, or reason" aria-label="Search FDA food enforcement records" />
+        </label>
+        <label className="quality-class-filter">
+          <span>Hazard classification</span>
+          <select value={classification} onChange={(event) => setClassification(event.target.value)}>
+            <option>All classes</option>
+            <option>Class I</option>
+            <option>Class II</option>
+            <option>Class III</option>
+            <option>Not yet classified</option>
+          </select>
+        </label>
+        <button className="button secondary quality-refresh" type="button" onClick={refresh} disabled={status === "loading"}>
+          <RefreshCw size={15} /> {status === "loading" ? "Loading" : "Refresh"}
+        </button>
       </div>
-    </>
+
+      <div className="quality-results-head">
+        <span>{filteredRecords.length} shown <i>·</i> {records.length} recent records loaded</span>
+        <a href="https://www.fda.gov/safety/recalls-market-withdrawals-safety-alerts/enforcement-reports" target="_blank" rel="noreferrer">FDA enforcement report <ArrowRight size={14} /></a>
+      </div>
+
+      {status === "loading" && records.length === 0 && (
+        <div className="quality-feed-state" role="status"><RefreshCw size={18} /><strong>Loading FDA records</strong><span>Connecting to the openFDA food enforcement feed…</span></div>
+      )}
+      {status === "error" && records.length === 0 && (
+        <div className="quality-feed-state is-error" role="alert"><ShieldCheck size={20} /><strong>FDA records are unavailable</strong><span>{error}</span><button type="button" className="button secondary" onClick={refresh}>Try again</button></div>
+      )}
+      {status === "error" && records.length > 0 && <p className="quality-stale-note" role="status">Refresh failed. Showing the records previously loaded in this session.</p>}
+      {status === "ready" && filteredRecords.length === 0 && (
+        <div className="quality-feed-state"><Search size={18} /><strong>No matching records</strong><span>Try a different search or hazard class.</span><button type="button" className="text-button" onClick={() => { setQuery(""); setClassification("All classes"); }}>Clear filters</button></div>
+      )}
+
+      <section className="quality-record-list" aria-label="Recent FDA food enforcement records" aria-live="polite">
+        {filteredRecords.map((record) => {
+          const recordClass = record.classification || "Not yet classified";
+          const classStyle = recordClass.toLowerCase().replaceAll(" ", "-");
+          return (
+            <article className="quality-record" key={`${record.recall_number || "record"}-${record.event_id || record.report_date}`}>
+              <div className="quality-record-topline">
+                <span className={`quality-class-badge ${classStyle}`}>{recordClass}</span>
+                <span className="quality-record-status">Reported status: {record.status || "Not stated"}</span>
+              </div>
+              <h2>{record.product_description || "Product description not provided"}</h2>
+              <p className="quality-recall-reason"><strong>Reason</strong>{record.reason_for_recall || "No reason provided in the record."}</p>
+              <dl className="quality-record-meta">
+                <div><dt>Recalling firm</dt><dd>{record.recalling_firm || "Not stated"}</dd></div>
+                <div><dt>Report date</dt><dd>{formatDate(record.report_date)}</dd></div>
+                <div><dt>Distribution</dt><dd>{record.distribution_pattern || [record.city, record.state, record.country].filter(Boolean).join(", ") || "Not stated"}</dd></div>
+                <div><dt>Recall number</dt><dd>{record.recall_number || record.event_id || "Not stated"}</dd></div>
+              </dl>
+              {record.code_info && <p className="quality-code-info"><strong>Lot / code information</strong>{record.code_info}</p>}
+            </article>
+          );
+        })}
+      </section>
+
+      <aside className="quality-data-note">
+        <ShieldCheck size={19} />
+        <div><strong>Use this feed as a reference</strong><p>openFDA data is updated weekly, may be unvalidated, and does not track a recall through its lifecycle. The reported status can be stale. Confirm product details, lot codes, and current instructions on FDA’s official notice or with your local food-safety authority. Hazard classes describe FDA’s assessment; they do not prove a specific product is in your area.</p></div>
+        <a href="https://open.fda.gov/apis/food/enforcement/" target="_blank" rel="noreferrer">Dataset details <ArrowRight size={14} /></a>
+      </aside>
+    </div>
   );
 }
