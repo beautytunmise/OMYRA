@@ -1,24 +1,35 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  Search,
   ArrowRight,
+  BookOpen,
+  CookingPot,
+  Droplets,
+  ExternalLink,
+  Leaf,
+  Search,
   Plus,
   Trash2,
   Check,
   User,
   Bell,
+  Scale,
+  Wheat,
+  X,
   Lock,
   Shield,
   LockKeyhole,
   LogOut,
 } from "lucide-react";
 import { useStore } from "../store/useStore.js";
+import { searchFoods } from "../data/food/foodDatabase.js";
+import {
+  guideArticles,
+  guideHighlights,
+  guideSource,
+} from "../data/guideArticles.js";
 import { authService } from "../services/auth/authService.js";
 import { signOutFirebase } from "../services/firebase/firebaseAuth.js";
-import jollofRiceImage from "../assets/recipes/jollof-rice.jpg";
-import efoRiroImage from "../assets/recipes/efo-riro.jpg";
-import beansPlantainImage from "../assets/recipes/beans-plantain.jpg";
 
 function PageHead({ eyebrow, title, description }) {
   return (
@@ -36,108 +47,188 @@ export function Guide() {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("All");
   const [selected, setSelected] = useState(null);
-  const articles = [
-    {
-      title: "Understanding macronutrients",
-      category: "Macronutrients",
-      time: "6 min",
-      copy: "Protein, carbohydrate and fat provide different kinds of nutritional function and energy.",
-      image:
-        jollofRiceImage,
-    },
-    {
-      title: "How to read a balanced plate",
-      category: "Balanced diet",
-      time: "5 min",
-      copy: "A practical way to consider variety, proportion and food groups across a meal.",
-      image:
-        efoRiroImage,
-    },
-    {
-      title: "Fibre in everyday foods",
-      category: "Food groups",
-      time: "4 min",
-      copy: "Learn where fibre naturally occurs and why food diversity matters.",
-      image:
-        beansPlantainImage,
-    },
-  ];
-  const filtered = articles.filter(
-    (a) =>
-      (category === "All" || a.category === category) &&
-      a.title.toLowerCase().includes(query.toLowerCase()),
-  );
+  const categories = [...new Set(guideArticles.map((article) => article.category))];
+  const searchTerm = query.trim().toLowerCase();
+  const filtered = guideArticles.filter((article) => {
+    const searchableText = [
+      article.title,
+      article.category,
+      article.summary,
+      ...article.takeaways,
+    ]
+      .join(" ")
+      .toLowerCase();
+
+    return (
+      (category === "All" || article.category === category) &&
+      (!searchTerm || searchableText.includes(searchTerm))
+    );
+  });
+  const GuideIcon = {
+    balance: Scale,
+    produce: Leaf,
+    fibre: Wheat,
+    sugar: Droplets,
+    salt: CookingPot,
+    fats: Droplets,
+    grains: Wheat,
+  };
+
+  useEffect(() => {
+    if (!selected) return undefined;
+
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape") setSelected(null);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [selected]);
+
   return (
     <>
       <PageHead
         eyebrow="NUTRI-GUIDE"
-        title="Food and nutrition education"
-        description="Reliable, understandable foundations for making sense of food."
+        title="Nutrition, with context"
+        description="Evidence-based guidance, translated into clear everyday reference points."
       />
-      <div className="recipe-toolbar">
+      <section className="guide-intro-band" aria-label="Guide overview and source">
+        <div>
+          <span className="section-kicker">RESEARCH-LED REFERENCE</span>
+          <h2>Useful facts. Clear limits. Sources you can check.</h2>
+          <p>
+            Recommendations below summarize population-level guidance. Needs
+            vary with age, health, activity, pregnancy and local food context.
+          </p>
+        </div>
+        <div className="guide-source-box">
+          <BookOpen aria-hidden="true" />
+          <div>
+            <strong>{guideSource.name}</strong>
+            <span>{guideSource.title} · Updated {guideSource.updated}</span>
+            <a href={guideSource.url} target="_blank" rel="noreferrer">
+              Open source <ExternalLink size={14} />
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <section className="guide-facts" aria-label="WHO nutrition reference points">
+        {guideHighlights.map((fact) => (
+          <article className="guide-fact" key={fact.label}>
+            <strong>{fact.value}</strong>
+            <span>{fact.label}</span>
+            <small>{fact.context}</small>
+          </article>
+        ))}
+      </section>
+
+      <div className="guide-controls">
         <label className="search-box">
-          <Search />
+          <Search aria-hidden="true" />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search nutrition topics"
+            placeholder="Search topics, foods or guidance"
+            aria-label="Search nutrition guidance"
           />
         </label>
+        <span>{filtered.length} {filtered.length === 1 ? "topic" : "topics"}</span>
       </div>
-      <div className="filter-row">
-        {[
-          "All",
-          "Macronutrients",
-          "Micronutrients",
-          "Balanced diet",
-          "Food groups",
-          "Food selection",
-        ].map((c) => (
+      <div className="filter-row" role="group" aria-label="Filter by topic">
+        {["All", ...categories].map((item) => (
           <button
-            key={c}
-            className={category === c ? "active" : ""}
-            onClick={() => setCategory(c)}
+            type="button"
+            key={item}
+            className={category === item ? "active" : ""}
+            aria-pressed={category === item}
+            onClick={() => setCategory(item)}
           >
-            {c}
+            {item === "All" ? "All topics" : item}
           </button>
         ))}
       </div>
       <div className="guide-grid">
-        {filtered.map((a) => (
-          <article className="guide-card" key={a.title}>
-            <img src={a.image} alt="" />
-            <div>
-              <span>
-                {a.category} · {a.time}
-              </span>
-              <h3>{a.title}</h3>
-              <p>{a.copy}</p>
-              <button onClick={() => setSelected(a)}>
-                Read article <ArrowRight size={15} />
-              </button>
-            </div>
-          </article>
-        ))}
+        {filtered.map((article) => {
+          const Icon = GuideIcon[article.icon] || BookOpen;
+          return (
+            <article className="guide-card" key={article.id}>
+              <div className="guide-card-topline">
+                <span className="guide-category">{article.category}</span>
+                <span className="guide-card-icon">
+                  <Icon aria-hidden="true" />
+                </span>
+              </div>
+              <div className="guide-card-metric">
+                <strong>{article.metric}</strong>
+                <span>{article.metricLabel}</span>
+              </div>
+              <h3>{article.title}</h3>
+              <p>{article.summary}</p>
+              <div className="guide-card-footer">
+                <span>{article.readTime} · WHO</span>
+                <button type="button" onClick={() => setSelected(article)}>
+                  Read guidance <ArrowRight size={15} />
+                </button>
+              </div>
+            </article>
+          );
+        })}
       </div>
+      {filtered.length === 0 && (
+        <div className="empty-state">
+          <Search aria-hidden="true" />
+          <h3>No guidance found</h3>
+          <p>Try a different search term or topic.</p>
+        </div>
+      )}
       {selected && (
-        <div className="education-modal">
-          <button onClick={() => setSelected(null)} aria-label="Close article">
-            ×
-          </button>
-          <span className="section-kicker">{selected.category}</span>
-          <h2>{selected.title}</h2>
-          <p>
-            {selected.copy} OMYRA presents this as general educational context,
-            not individual medical advice. References should be checked through
-            a configured credible nutrition source.
-          </p>
+        <div
+          className="guide-dialog-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setSelected(null);
+          }}
+        >
+          <section
+            className="guide-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="guide-dialog-title"
+          >
+            <button
+              className="guide-dialog-close"
+              type="button"
+              onClick={() => setSelected(null)}
+              aria-label="Close guidance"
+            >
+              <X />
+            </button>
+            <span className="guide-category">{selected.category}</span>
+            <h2 id="guide-dialog-title">{selected.title}</h2>
+            <p className="guide-dialog-summary">{selected.summary}</p>
+            <h3>What the guidance says</h3>
+            <ul>
+              {selected.takeaways.map((takeaway) => (
+                <li key={takeaway}>{takeaway}</li>
+              ))}
+            </ul>
+            <div className="guide-dialog-source">
+              <BookOpen aria-hidden="true" />
+              <div>
+                <strong>{guideSource.name}: {guideSource.title}</strong>
+                <span>Updated {guideSource.updated}</span>
+              </div>
+              <a href={guideSource.url} target="_blank" rel="noreferrer">
+                View source <ExternalLink size={14} />
+              </a>
+            </div>
+          </section>
         </div>
       )}
       <div className="education-note">
-        <strong>Educational information</strong>
+        <strong>General education, not personal medical advice</strong>
         <p>
-          OMYRA content is for general education and is not personalised medical
-          advice.
+          Reference values are population guidance from WHO. Individual needs
+          can differ; consult a qualified health professional for personal advice.
         </p>
       </div>
     </>
@@ -153,6 +244,7 @@ export function Basket() {
   const clearPurchased = useStore((s) => s.clearPurchased);
   const [name, setName] = useState("");
   const [category, setCategory] = useState("Vegetables");
+  const [basketSearch, setBasketSearch] = useState("");
   const submit = (e) => {
     e.preventDefault();
     if (!name.trim()) return;
@@ -173,6 +265,10 @@ export function Basket() {
     "Dairy",
     "Oils and fats",
   ];
+  const purchasedCount = basket.filter((item) => item.purchased).length;
+  const suggestedItems = searchFoods(basketSearch).filter(
+    (food) => !basket.some((item) => item.name.toLowerCase() === food.name.toLowerCase()),
+  ).slice(0, 5);
   return (
     <>
       <PageHead
@@ -180,6 +276,11 @@ export function Basket() {
         title="Food basket"
         description="Organise ingredients and shopping items by category."
       />
+      <div className="basket-insights">
+        <div><span className="section-kicker">THIS LIST</span><strong>{basket.length} items</strong><small>{purchasedCount} completed</small></div>
+        <div><span className="section-kicker">NEXT STEP</span><strong>{basket.length - purchasedCount} to shop</strong><small>Keep your weekly plan moving</small></div>
+        <div><span className="section-kicker">TIP</span><strong>Shop by section</strong><small>Group produce and pantry items together</small></div>
+      </div>
       <div className="basket-layout">
         <section>
           <form className="basket-form" onSubmit={submit}>
@@ -206,6 +307,13 @@ export function Basket() {
               <Plus size={16} /> Add item
             </button>
           </form>
+          <div className="basket-suggestions">
+            <div><strong>Add from food records</strong><span>Quickly add common ingredients</span></div>
+            <input value={basketSearch} onChange={(e) => setBasketSearch(e.target.value)} placeholder="Find an ingredient" aria-label="Find an ingredient" />
+            <div className="basket-suggestion-list">
+              {suggestedItems.map((food) => <button key={food.id} type="button" onClick={() => { add({ id: `b${Date.now()}${food.id}`, name: food.name, qty: `1 ${food.unit}`, category: food.category, purchased: false }); setBasketSearch(""); }}>{food.name}<Plus size={14} /></button>)}
+            </div>
+          </div>
           <div className="basket-groups">
             {categories.map((categoryName) => {
               const items = basket.filter((i) => i.category === categoryName);
@@ -255,13 +363,13 @@ export function Basket() {
         <aside className="basket-summary">
           <span className="section-kicker">LIST SUMMARY</span>
           <h2>
-            {basket.filter((i) => i.purchased).length} / {basket.length}
+            {purchasedCount} / {basket.length}
           </h2>
           <p>items purchased</p>
           <div className="basket-progress">
             <i
               style={{
-                width: `${basket.length ? (basket.filter((i) => i.purchased).length / basket.length) * 100 : 0}%`,
+                width: `${basket.length ? (purchasedCount / basket.length) * 100 : 0}%`,
               }}
             />
           </div>

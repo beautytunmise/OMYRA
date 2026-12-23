@@ -10,6 +10,7 @@ import {
   Utensils,
   Check,
   ArrowRight,
+  ArrowLeftRight,
 } from "lucide-react";
 import { useStore } from "../store/useStore.js";
 import foodCollectionImage from "../assets/recipes/vegetable-stir-fry.jpg";
@@ -283,85 +284,108 @@ export function FeedingAlarm() {
 
 export function FoodIntelligence() {
   const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState(searchFoods()[0]);
-  const [compare, setCompare] = useState(searchFoods()[1]);
+  const foods = searchFoods();
+  const [selected, setSelected] = useState(() => foods[0] ?? null);
+  const [compare, setCompare] = useState(() => foods[1] ?? null);
   const results = searchFoods(query);
+
+  const formatNutrient = (key, value) => {
+    if (value == null) return "Not available";
+    return `${Number(value).toFixed(key === "energy" ? 0 : 1)} ${key === "energy" ? "kcal" : "g"}`;
+  };
+
   return (
-    <>
+    <div className="food-intelligence">
       <PageHead
         eyebrow="FOOD INTELLIGENCE"
-        title="Food search and comparison"
-        description="Explore food records and compare their nutritional composition."
+        title="Food composition"
+        description="Explore reference nutrition data and compare foods on the same serving basis."
       />
-      <div className="recipe-toolbar">
+      <div className="food-search-row">
         <label className="search-box">
           <Search />
           <input
+            type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search foods and alternatives"
+            placeholder="Search foods, categories, or preparation"
+            aria-label="Search the food database"
           />
         </label>
+        <span className="food-result-count">{results.length} {results.length === 1 ? "food" : "foods"}</span>
       </div>
-      <div className="feature-two-column">
-        <section className="food-results">
-          {results.map((food) => (
-            <button
-              className={selected?.id === food.id ? "active" : ""}
-              key={food.id}
-              onClick={() => setSelected(food)}
-            >
-              <div>
-                <strong>{food.name}</strong>
-                <span>
-                  {food.category} · {food.preparationState}
-                </span>
-              </div>
-              <span className="status-chip">{food.status}</span>
-            </button>
+      <div className="food-intelligence-layout">
+        <section className="food-catalog" aria-label="Food results">
+          <div className="food-catalog-heading">
+            <div><span className="section-kicker">FOOD DATABASE</span><strong>Browse foods</strong></div>
+            <span>Reference / 100 g</span>
+          </div>
+          {results.length === 0 ? (
+            <div className="food-empty-state"><Search /><strong>No matching foods</strong><span>Try a different food name or category.</span></div>
+          ) : results.map((food) => (
+            <article className={`food-catalog-row${selected?.id === food.id ? " is-selected" : ""}`} key={food.id}>
+              <button
+                type="button"
+                className="food-select-button"
+                aria-pressed={selected?.id === food.id}
+                onClick={() => setSelected(food)}
+              >
+                <span className="food-select-copy"><strong>{food.name}</strong><span>{food.category} · {food.preparationState}</span></span>
+                <span className="food-energy">{formatNutrient("energy", food.nutrition.energy)}</span>
+              </button>
+              <button
+                type="button"
+                className="food-compare-button"
+                aria-label={`Compare ${food.name}`}
+                aria-pressed={compare?.id === food.id}
+                onClick={() => setCompare(food)}
+                title={`Compare ${food.name}`}
+              ><ArrowLeftRight size={15} /><span>{compare?.id === food.id ? "Comparing" : "Compare"}</span></button>
+            </article>
           ))}
         </section>
-        <aside className="nutrition-panel">
-          <span className="section-kicker">SELECTED FOOD</span>
-          <h2>{selected?.name}</h2>
-          <div className="macro-list">
-            {Object.entries(selected?.nutrition || {}).map(([key, value]) => (
-              <div key={key}>
-                <span>{key}</span>
-                <strong>
-                  {value ?? "Unavailable"} {key === "energy" ? "kcal" : "g"}
-                </strong>
-              </div>
-            ))}
-          </div>
-          <p>Source: {selected?.sourceReference}</p>
-          <button
-            className="button cream full"
-            onClick={() => setCompare(selected)}
-          >
-            Set comparison item
-          </button>
-        </aside>
+
+        {selected ? (
+          <aside className="food-detail-panel" aria-live="polite">
+            <div className="food-detail-topline"><span className="section-kicker">SELECTED FOOD</span><span className="food-source-badge">USDA reference</span></div>
+            <h2>{selected.name}</h2>
+            <p className="food-detail-subtitle">{selected.category} <span>·</span> {selected.preparationState}</p>
+            <div className="food-meta-grid">
+              <div><span>Preparation</span><strong>{selected.preparationState}</strong></div>
+              <div><span>Region</span><strong>{selected.region}</strong></div>
+              <div><span>Serving basis</span><strong>{selected.referenceServing} {selected.unit}</strong></div>
+            </div>
+            <div className="food-nutrients">
+              <div className="food-nutrients-heading"><strong>Nutrition</strong><span>per {selected.referenceServing} {selected.unit}</span></div>
+              {Object.entries(selected.nutrition).map(([key, value]) => (
+                <div className="food-nutrient-row" key={key}><span>{key}</span><strong>{formatNutrient(key, value)}</strong></div>
+              ))}
+            </div>
+            <p className="food-source-note">{selected.sourceReference}. Actual values vary by variety, brand, and preparation.</p>
+          </aside>
+        ) : (
+          <aside className="food-detail-panel food-no-selection"><Search /><strong>Select a food to view its nutrition profile.</strong></aside>
+        )}
       </div>
       {compare && selected && (
-        <div className="summary-band">
-          <div>
-            <span className="section-kicker">FOOD COMPARISON</span>
-            <h2>
-              {selected.name} vs {compare.name}
-            </h2>
-            <p>
-              {Object.entries(selected.nutrition)
-                .map(
-                  ([key, value]) =>
-                    `${key}: ${value ?? "unavailable"}${key === "energy" ? " kcal" : " g"}`,
-                )
-                .join(" · ")}
-            </p>
-          </div>
-        </div>
+        <section className="food-comparison" aria-label="Nutrient comparison">
+          <div className="food-comparison-heading"><div><span className="section-kicker">SIDE-BY-SIDE</span><h2>Nutrition comparison</h2></div><span>Per 100 g</span></div>
+          {selected.id === compare.id ? (
+            <p className="food-comparison-prompt">Choose “Compare” beside another food to see the differences.</p>
+          ) : (
+            <div className="food-comparison-table-wrap">
+              <table className="food-comparison-table">
+                <thead><tr><th scope="col">Nutrient</th><th scope="col">{selected.name}</th><th scope="col">{compare.name}</th></tr></thead>
+                <tbody>{Object.keys(selected.nutrition).map((key) => (
+                  <tr key={key}><th scope="row">{key}</th><td>{formatNutrient(key, selected.nutrition[key])}</td><td>{formatNutrient(key, compare.nutrition[key])}</td></tr>
+                ))}</tbody>
+              </table>
+            </div>
+          )}
+          <p className="food-comparison-footnote">Generic food-composition references; not a substitute for product labels or individualized nutrition advice.</p>
+        </section>
       )}
-    </>
+    </div>
   );
 }
 
@@ -687,83 +711,122 @@ export function NutriScan() {
 }
 
 export function FoodSubstitution() {
-  const [selected, setSelected] = useState(searchFoods()[0]);
-  const alternatives = searchFoods().filter(
-    (food) => food.category === selected.category && food.id !== selected.id,
-  );
-  const comparison = compareNutrition(
-    [
-      {
-        ...selected,
-        qty: selected.referenceServing,
-        unit: selected.unit,
-        nutrition: selected.nutrition,
-      },
-    ],
-    [
-      ...(alternatives[0]
-        ? [
-            {
-              ...alternatives[0],
-              qty: selected.referenceServing,
-              unit: alternatives[0].unit,
-              nutrition: alternatives[0].nutrition,
-            },
-          ]
-        : []),
-    ],
-  );
+  const foods = searchFoods();
+  const [selectedId, setSelectedId] = useState(() => foods[0]?.id ?? "");
+  const [alternativeId, setAlternativeId] = useState("");
+  const selected = foods.find((food) => food.id === selectedId) ?? foods[0] ?? null;
+  const alternatives = selected
+    ? foods.filter((food) => food.category === selected.category && food.id !== selected.id)
+    : [];
+  const alternative = alternatives.find((food) => food.id === alternativeId) ?? alternatives[0] ?? null;
+  const nutrients = [
+    ["Energy", "energy", "kcal"],
+    ["Protein", "protein", "g"],
+    ["Carbohydrates", "carbohydrates", "g"],
+    ["Fat", "fat", "g"],
+    ["Fibre", "fibre", "g"],
+  ];
+  const comparison = selected && alternative
+    ? compareNutrition(
+        [{ ...selected, qty: selected.referenceServing, unit: selected.unit }],
+        [{ ...alternative, qty: selected.referenceServing, unit: alternative.unit }],
+      )
+    : null;
+  const formatNutrient = (value, key) =>
+    typeof value === "number" ? value.toFixed(key === "energy" ? 0 : 1) : "Unavailable";
+  const formatChange = (value, key) => {
+    if (typeof value !== "number") return "Unavailable";
+    const sign = value > 0 ? "+" : value < 0 ? "−" : "";
+    return `${sign}${formatNutrient(Math.abs(value), key)}`;
+  };
+
   return (
-    <>
+    <div className="food-substitution">
       <PageHead
         eyebrow="FOOD SUBSTITUTION"
-        title="Explore ingredient alternatives"
-        description="Compare available local records without claiming one substitute is universally healthier."
+        title="Find a practical food swap"
+        description="Compare generic food-composition references and consider how each option fits your recipe."
       />
-      <div className="substitution-layout">
-        <select
-          value={selected.id}
-          onChange={(e) =>
-            setSelected(
-              searchFoods().find((food) => food.id === e.target.value) ||
-                selected,
-            )
-          }
-        >
-          {searchFoods().map((food) => (
-            <option value={food.id} key={food.id}>
-              {food.name}
-            </option>
-          ))}
-        </select>
-        {alternatives.length ? (
-          alternatives.slice(0, 4).map((food) => (
-            <article className="family-card" key={food.id}>
-              <h3>{food.name}</h3>
-              <p>
-                {food.category} · {food.preparationState}
-              </p>
-              <strong>{food.nutrition.energy} kcal / 100g</strong>
-            </article>
-          ))
-        ) : (
-          <p>No alternative with the same category is available.</p>
-        )}
+
+      <div className="substitution-workspace">
+        <label className="substitution-source">
+          <span>Starting food</span>
+          <select
+            value={selected?.id ?? ""}
+            disabled={!foods.length}
+            onChange={(event) => {
+              setAlternativeId("");
+              setSelectedId(event.target.value);
+            }}
+          >
+            {foods.map((food) => <option value={food.id} key={food.id}>{food.name}</option>)}
+          </select>
+          {selected && <small>{selected.category} · {selected.preparationState}</small>}
+        </label>
+        <section className="substitution-candidate-section" aria-label="Alternative foods">
+          <div className="substitution-section-heading">
+            <div><span className="section-kicker">CATEGORY MATCHES</span><strong>{selected?.category ?? "Food alternatives"}</strong></div>
+            <span>{alternatives.length} {alternatives.length === 1 ? "option" : "options"}</span>
+          </div>
+          {alternatives.length ? (
+            <div className="substitution-candidates">
+              {alternatives.map((food) => (
+                <button
+                  type="button"
+                  className={`substitution-card${alternative?.id === food.id ? " active" : ""}`}
+                  key={food.id}
+                  aria-pressed={alternative?.id === food.id}
+                  onClick={() => setAlternativeId(food.id)}
+                >
+                  <span className="substitution-card-label">{food.preparationState}</span>
+                  <h3>{food.name}</h3>
+                  <strong>{formatNutrient(food.nutrition.energy, "energy")} <small>kcal / 100 g</small></strong>
+                  <span className="substitution-card-region">{food.region}</span>
+                  <small>{alternative?.id === food.id ? "Selected for comparison" : "Compare this food"}</small>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="substitution-empty-state">
+              <strong>No same-category options in this reference set</strong>
+              <span>Choose another starting food to explore available comparisons.</span>
+            </div>
+          )}
+        </section>
       </div>
-      <div className="education-note">
-        <strong>Comparison status</strong>
-        <p>
-          Data coverage is incomplete. Nutritional differences do not imply
-          suitability for an individual diet.
-        </p>
-        {comparison.energy && (
-          <p>
-            Energy difference:{" "}
-            {comparison.energy.difference?.toFixed(1) ?? "Unavailable"} kcal
-          </p>
-        )}
-      </div>
-    </>
+
+      {selected && alternative && (
+        <section className="substitution-detail" aria-label={`Nutrition comparison: ${selected.name} and ${alternative.name}`}>
+          <div className="substitution-detail-heading">
+            <div><span className="section-kicker">NUTRIENT COMPARISON</span><h2>{selected.name} <small>and</small> {alternative.name}</h2></div>
+            <span className="substitution-serving">Equal weight · per 100 g</span>
+          </div>
+          <div className="substitution-food-meta">
+            <span><strong>{selected.name}</strong> · {selected.preparationState}</span>
+            <span><strong>{alternative.name}</strong> · {alternative.preparationState}</span>
+          </div>
+          <div className="substitution-table-wrap">
+            <table className="substitution-table">
+              <thead><tr><th scope="col">Nutrient</th><th scope="col">{selected.name}</th><th scope="col">{alternative.name}</th><th scope="col">Difference</th></tr></thead>
+              <tbody>{nutrients.map(([label, key, unit]) => {
+                const change = comparison?.[key]?.difference;
+                const percentage = comparison?.[key]?.percentage;
+                return (
+                  <tr key={key}>
+                    <th scope="row">{label}</th>
+                    <td>{formatNutrient(selected.nutrition[key], key)} <small>{unit}</small></td>
+                    <td>{formatNutrient(alternative.nutrition[key], key)} <small>{unit}</small></td>
+                    <td><strong>{formatChange(change, key)} <small>{unit}</small></strong>{typeof percentage === "number" && <span>{percentage > 0 ? "+" : ""}{percentage.toFixed(0)}%</span>}</td>
+                  </tr>
+                );
+              })}</tbody>
+            </table>
+          </div>
+          <p className="substitution-context-note">Same-category foods are comparison candidates, not guaranteed one-to-one recipe replacements. Consider texture, cooking time, allergies, dietary needs, and portion size. Reference values are generic and rounded; preparation and variety affect actual nutrition.</p>
+          <a className="substitution-source-link" href="https://fdc.nal.usda.gov/" target="_blank" rel="noreferrer">Reference source: USDA FoodData Central <ArrowRight size={14} /></a>
+        </section>
+      )}
+    </div>
   );
 }
 
@@ -971,35 +1034,39 @@ export function RecipeCreator() {
 
 export function NutriEducate() {
   const [completed, setCompleted] = useState([]);
+  const [selected, setSelected] = useState(null);
   const lessons = [
-    ["Reading a food label", "Ingredients and serving information", "label"],
-    ["Understanding protein", "Protein functions and food sources", "protein"],
-    ["Building a varied plate", "Food groups and meal variety", "plate"],
+    { title: "Reading a food label", description: "Ingredients, serving size and % Daily Value", id: "label", level: "Foundation", time: "5 min", body: "Start with the serving size and servings per container, then compare calories and nutrients using the same serving size. A % Daily Value of 5% or less is generally considered low, while 20% or more is generally considered high on the U.S. Nutrition Facts label.", source: "U.S. Food and Drug Administration", sourceUrl: "https://www.fda.gov/food/nutrition-facts-label/how-understand-and-use-nutrition-facts-label" },
+    { title: "Understanding protein", description: "Functions, food sources and practical variety", id: "protein", level: "Foundation", time: "6 min", body: "Protein supports growth, maintenance and repair. Sources include beans and other pulses, eggs, fish, meat, dairy, nuts and seeds. Pairing different foods across the day can help create variety; individual needs differ by age, health, body size and activity.", source: "General nutrition education" },
+    { title: "Building a varied plate", description: "Food groups, fibre and meal variety", id: "plate", level: "Practical", time: "7 min", body: "A varied eating pattern can include vegetables, fruits, pulses, whole grains and a source of protein. WHO guidance says carbohydrates should come primarily from whole grains, vegetables, fruits and pulses, and people over 10 should aim for at least 25 g of naturally occurring fibre daily.", source: "World Health Organization", sourceUrl: "https://www.who.int/news-room/fact-sheets/detail/healthy-diet" },
   ];
+  const progress = Math.round((completed.length / lessons.length) * 100);
   return (
     <>
       <PageHead
         eyebrow="NUTRI-EDUCATE"
         title="Learning activities"
-        description="Short educational lessons with local completion tracking."
+        description="Practical, evidence-informed lessons for understanding food choices."
       />
+      <div className="educate-hero">
+        <div><span className="section-kicker">YOUR LEARNING PATH</span><h2>Build confidence one concept at a time.</h2><p>Complete the short lessons below to create a useful foundation for reading food information and planning varied meals.</p></div>
+        <div className="educate-progress"><strong>{progress}%</strong><span>{completed.length} of {lessons.length} complete</span><i><b style={{ width: `${progress}%` }} /></i></div>
+      </div>
       <div className="guide-grid">
-        {lessons.map(([title, description, id]) => (
-          <article className="guide-card" key={id}>
+        {lessons.map((lesson, index) => (
+          <article className="guide-card" key={lesson.id}>
             <div>
-              <span>Educational lesson</span>
-              <h3>{title}</h3>
-              <p>{description}</p>
+              <span>LESSON {String(index + 1).padStart(2, "0")} · {lesson.level} · {lesson.time}</span>
+              <h3>{lesson.title}</h3>
+              <p>{lesson.description}</p>
+              <button type="button" onClick={() => setSelected(lesson)}>
+                Open lesson <ArrowRight />
+              </button>
               <button
-                onClick={() =>
-                  setCompleted((items) =>
-                    items.includes(id)
-                      ? items.filter((item) => item !== id)
-                      : [...items, id],
-                  )
-                }
+                type="button" className="lesson-complete"
+                onClick={() => setCompleted((items) => items.includes(lesson.id) ? items.filter((item) => item !== lesson.id) : [...items, lesson.id])}
               >
-                {completed.includes(id) ? (
+                {completed.includes(lesson.id) ? (
                   <>
                     <Check /> Completed
                   </>
@@ -1013,42 +1080,120 @@ export function NutriEducate() {
           </article>
         ))}
       </div>
+      {selected && <div className="education-modal" role="dialog" aria-modal="true" aria-labelledby="lesson-title">
+        <button type="button" onClick={() => setSelected(null)} aria-label="Close lesson">×</button>
+        <span className="section-kicker">{selected.level} · {selected.time}</span><h2 id="lesson-title">{selected.title}</h2><p>{selected.body}</p>
+        <div className="lesson-source"><strong>Source note</strong><span>{selected.source}. This is general education, not personalised medical advice.</span>{selected.sourceUrl && <a href={selected.sourceUrl} target="_blank" rel="noreferrer">Read the source ↗</a>}</div>
+        <button type="button" className="button primary" onClick={() => { setCompleted((items) => items.includes(selected.id) ? items : [...items, selected.id]); setSelected(null); }}>Mark lesson complete</button>
+      </div>}
     </>
   );
 }
 
 export function FoodRescue() {
+  const [checkedSteps, setCheckedSteps] = useState([]);
+  const handoffSteps = [
+    "Record the food, quantity, and preparation or harvest date",
+    "Label ingredients and known allergens",
+    "Confirm storage history and required temperature control",
+    "Arrange a prompt handoff with a verified local recipient",
+  ];
+  const completedSteps = checkedSteps.length;
+
   return (
-    <>
+    <div className="food-rescue-page">
       <PageHead
         eyebrow="FOOD RESCUE"
-        title="Reduce food waste"
-        description="Practical general guidance, without invented donation opportunities."
+        title="Keep good food in use"
+        description="Prevent avoidable waste, share surplus safely, and make the next best use of food."
       />
-      <div className="feature-page-grid">
-        <article className="feature-page-card">
-          <h3>Plan before shopping</h3>
-          <p>
-            Check stored food, build a list and use recipe portions to reduce
-            excess purchases.
-          </p>
-        </article>
-        <article className="feature-page-card">
-          <h3>Store promptly</h3>
-          <p>
-            Cool and refrigerate perishable foods according to official local
-            food-safety guidance.
-          </p>
-        </article>
-        <article className="feature-page-card">
-          <h3>Use safe leftovers</h3>
-          <p>
-            Label, cool and reheat leftovers appropriately. Discard food that
-            may be unsafe rather than tasting to judge it.
-          </p>
-        </article>
+
+      <section className="rescue-impact" aria-labelledby="rescue-impact-title">
+        <div className="rescue-impact-lead">
+          <span className="section-kicker">GLOBAL BASELINE · 2022</span>
+          <h2 id="rescue-impact-title">1.05 billion tonnes</h2>
+          <p>of food were wasted worldwide in 2022, including inedible parts. That is almost one-fifth of food available to consumers.</p>
+          <a href="https://www.unep.org/en/news-and-stories/press-release/world-squanders-over-1-billion-meals-day-un-report" target="_blank" rel="noreferrer">
+            Source: UNEP Food Waste Index 2024 <ArrowRight size={14} />
+          </a>
+        </div>
+        <div className="rescue-impact-stats" aria-label="Food waste by sector in 2022">
+          <div><strong>60%</strong><span>Households</span></div>
+          <div><strong>28%</strong><span>Food service</span></div>
+          <div><strong>12%</strong><span>Retail</span></div>
+        </div>
+      </section>
+
+      <div className="rescue-content-grid">
+        <section className="rescue-breakdown" aria-labelledby="rescue-breakdown-title">
+          <div className="rescue-section-heading">
+            <div><span className="section-kicker">WHERE ACTION COUNTS</span><h2 id="rescue-breakdown-title">Food waste by sector</h2></div>
+            <span>Share of reported total</span>
+          </div>
+          {[
+            ["Households", 60],
+            ["Food service", 28],
+            ["Retail", 12],
+          ].map(([label, value]) => (
+            <div className="rescue-sector" key={label}>
+              <div><span>{label}</span><strong>{value}%</strong></div>
+              <div className="rescue-sector-track" role="meter" aria-label={`${label} share`} aria-valuenow={value} aria-valuemin="0" aria-valuemax="100"><i style={{ width: `${value}%` }} /></div>
+            </div>
+          ))}
+          <p className="rescue-source-note">UNEP Food Waste Index Report 2024; estimates describe 2022 and include edible and inedible parts.</p>
+        </section>
+
+        <section className="rescue-playbook" aria-labelledby="rescue-playbook-title">
+          <div className="rescue-section-heading">
+            <div><span className="section-kicker">A PRACTICAL PLAYBOOK</span><h2 id="rescue-playbook-title">Rescue in three steps</h2></div>
+          </div>
+          <article><span>01</span><div><h3>Prevent at source</h3><p>Check stock before shopping, plan realistic portions, and move older safe items to the front.</p></div></article>
+          <article><span>02</span><div><h3>Redistribute early</h3><p>Contact a verified local food bank or community partner before food reaches its safe-use limit. Share clear quantity, ingredient, allergen, and storage details.</p></div></article>
+          <article><span>03</span><div><h3>Recover what remains</h3><p>Use locally accepted composting or organics collection for unavoidable scraps. Keep edible food out of the bin where safe redistribution is possible.</p></div></article>
+        </section>
       </div>
-    </>
+
+      <div className="rescue-action-grid">
+        <section className="rescue-checklist" aria-labelledby="rescue-checklist-title">
+          <div className="rescue-section-heading">
+            <div><span className="section-kicker">BEFORE A HANDOFF</span><h2 id="rescue-checklist-title">Safe sharing checklist</h2></div>
+            <span>{completedSteps} of {handoffSteps.length} checked</span>
+          </div>
+          <div className="rescue-progress" aria-hidden="true"><i style={{ width: `${(completedSteps / handoffSteps.length) * 100}%` }} /></div>
+          {handoffSteps.map((step, index) => {
+            const isChecked = checkedSteps.includes(index);
+            return (
+              <label className={`rescue-check-row${isChecked ? " is-checked" : ""}`} key={step}>
+                <input
+                  type="checkbox"
+                  checked={isChecked}
+                  onChange={() => setCheckedSteps((current) => isChecked ? current.filter((item) => item !== index) : [...current, index])}
+                />
+                <span className="rescue-check-mark"><Check size={14} /></span>
+                <span>{step}</span>
+              </label>
+            );
+          })}
+        </section>
+
+        <aside className="rescue-safety-note">
+          <ShieldCheck size={21} />
+          <span className="section-kicker">FOOD SAFETY FIRST</span>
+          <h2>When in doubt, don’t donate it.</h2>
+          <p>Never share food with uncertain storage history, damaged packaging, or signs of spoilage. Follow local food-safety and donation rules.</p>
+          <p className="rescue-safety-detail">USDA guidance for the United States: refrigerate leftovers within 2 hours (1 hour above 90°F); keep cold food at or below 40°F. Local guidance may differ.</p>
+          <a href="https://www.fsis.usda.gov/food-safety/safe-food-handling-and-preparation/food-safety-basics/leftovers-and-food-safety" target="_blank" rel="noreferrer">
+            Read USDA safe-handling guidance <ArrowRight size={14} />
+          </a>
+        </aside>
+      </div>
+
+      <footer className="rescue-data-footer">
+        <span>DATA & FURTHER READING</span>
+        <a href="https://wedocs.unep.org/handle/20.500.11822/45230" target="_blank" rel="noreferrer">UNEP Food Waste Index Report 2024</a>
+        <a href="https://www.fao.org/platform-food-loss-waste/flw-data/en/" target="_blank" rel="noreferrer">FAO Food Loss and Waste Database</a>
+      </footer>
+    </div>
   );
 }
 

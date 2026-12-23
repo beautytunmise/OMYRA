@@ -3,6 +3,12 @@
 .scan-preview { max-width: 100%; height: auto; }
 .scan-extracted-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .scan-hidden-input { display: none; }
+.track-overview { display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; margin:0 0 18px; }
+.track-overview > div { background:white; border:1px solid var(--line); padding:16px; min-width:0; }
+.track-overview strong { display:block; font-family:"DM Serif Display", serif; font-size:27px; margin:7px 0 2px; }
+.track-overview strong small { font: 11px inherit; color:var(--muted); }
+.track-overview p { margin:0; color:var(--muted); font-size:11px; }
+.data-note { display:block; color:var(--muted); font-size:10px; line-height:1.5; margin-top:12px; }
 
 .fp-message { padding: 12px 14px; border: 1px solid currentColor; border-radius: 10px; }
 .fp-compare { overflow-x: auto; margin-top: 24px; }
@@ -17,4 +23,32 @@
   .basket-form input, .form-grid input, .search-box input,
   .search-box select, .substitution-layout select { width: 100%; font-size: 16px; }
   .basket-form .button { width: 100%; min-height: 44px; }
+  .track-overview { grid-template-columns:1fr; }
+  .substitution-detail { grid-template-columns:1fr; }
+  .substitution-metrics { grid-template-columns:repeat(3, minmax(0, 1fr)); }
+  .record-row { align-items:flex-start; gap:12px; }
+  .record-row .icon-button { flex:0 0 auto; }
+}
+
+@media (max-width: 480px) {
+  .substitution-layout { display:grid; grid-template-columns:minmax(0, 1fr); gap:10px; margin-top:12px; }
+  .substitution-source { width:100%; }
+  .substitution-source select { min-height:46px; }
+  .substitution-card { display:block; min-height:0; padding:15px; border-radius:0; transform:none; }
+  .substitution-card:hover, .substitution-card.active { transform:none; }
+  .substitution-card h3 { font-size:19px; margin:6px 0; }
+  .substitution-card p { margin:0 0 8px; }
+  .substitution-card > small:last-child { margin-top:10px; }
+  .substitution-detail { display:block; margin-top:12px; padding:16px; }
+  .substitution-detail h2 { font-size:24px; line-height:1.2; overflow-wrap:anywhere; }
+  .substitution-detail p { font-size:11px; }
+  .substitution-metrics { display:grid; grid-template-columns:1fr; gap:8px; margin-top:15px; }
+  .substitution-metrics > div { display:grid; grid-template-columns:1fr auto auto; align-items:center; gap:8px; padding:11px; }
+  .substitution-metrics strong { margin:0; }
+  .substitution-metrics em { text-align:right; }
+  .track-overview { gap:8px; }
+  .track-overview > div { padding:13px; }
+  .record-row { padding:12px 10px; }
+  .record-row span { line-height:1.5; }
+  .substitution-metrics { grid-template-columns:1fr; }
 }

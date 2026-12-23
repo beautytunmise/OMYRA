@@ -56,11 +56,21 @@ export function NutriTrack() {
   const energies = records.map(energyFor);
   const total = energies.reduce((sum, e) => sum + (e || 0), 0);
   const missing = energies.filter((e) => e === null).length;
+  const today = new Date().toDateString();
+  const todayTotal = records.reduce((sum, record) => {
+    if (new Date(record.createdAt).toDateString() !== today) return sum;
+    return sum + (energyFor(record) || 0);
+  }, 0);
 
   return (
     <>
       <PageHead eyebrow="NUTRI-TRACK" title="Meal records"
         description="Track meal quantities. This demo does not make medical assessments." />
+      <div className="track-overview">
+        <div><span className="section-kicker">TODAY</span><strong>{Math.round(todayTotal)} <small>kcal est.</small></strong><p>Estimated energy logged today</p></div>
+        <div><span className="section-kicker">ALL RECORDS</span><strong>{records.length}</strong><p>{records.length === 1 ? "meal record" : "meal records"} saved</p></div>
+        <div><span className="section-kicker">DATA COVERAGE</span><strong>{records.length ? Math.round(((records.length - missing) / records.length) * 100) : 0}%</strong><p>{missing ? `${missing} record${missing === 1 ? "" : "s"} need food data` : "All records have estimates"}</p></div>
+      </div>
       <div className="feature-two-column">
         <section>
           <form className="basket-form" onSubmit={submit}>
@@ -77,7 +87,7 @@ export function NutriTrack() {
               <input type="number" min="1" inputMode="numeric" required
                 value={qty} onChange={(e) => setQty(e.target.value)} />
             </label>
-            <button className="button primary"><Plus size={16} /> Add record</button>
+            <button type="submit" className="button primary"><Plus size={16} /> Add record</button>
           </form>
           <div className="record-list">
             {records.length === 0 ? (
@@ -92,8 +102,8 @@ export function NutriTrack() {
                   <div>
                     <strong>{r.name}</strong>
                     <span>
-                      {r.qty} g, {energies[i] === null ? "no energy data" : `${Math.round(energies[i])} kcal`}
-                      , {new Date(r.createdAt).toLocaleString()}
+                      {r.qty} g · {energies[i] === null ? "no energy data" : `${Math.round(energies[i])} kcal est.`}
+                      · {new Date(r.createdAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}
                     </span>
                   </div>
                   <button className="icon-button danger" onClick={() => remove(r.id)}
@@ -255,8 +265,9 @@ export function FoodIntelligence() {
           </div>
           <p>Source: {selected.sourceReference}</p>
           <button type="button" className="button cream full" onClick={() => setCompare(selected)}>
-            Set comparison item
+            Use as comparison item
           </button>
+          <small className="data-note">Reference values per {selected.referenceServing}{selected.unit}. Confirm against a verified food-composition source before clinical use.</small>
         </aside>
       </div>
       {compare && (
