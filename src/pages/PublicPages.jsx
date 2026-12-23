@@ -169,7 +169,7 @@ export function FAQPage() {
       {pageHeader(
         "FAQ",
         "Questions about OMYRA",
-        "Clear answers about the platform, data and current demo status.",
+        "Clear answers about the platform, data, and privacy.",
       )}
       <section className="faq-list">
         {items.map(([q, a], index) => (

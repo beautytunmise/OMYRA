@@ -36,6 +36,7 @@ import {
   Save,
   RotateCcw,
   ShieldCheck,
+  Sparkles,
 } from "lucide-react";
 import foodCollectionImage from "../assets/recipes/vegetable-stir-fry.jpg";
 import {
@@ -68,6 +69,7 @@ import {
   FoodQualityWatch,
 } from "./FeaturesBase.jsx";
 import logo from "../assets/logo.png";
+import SurpriseMe from "./SurpriseMe.jsx";
 
 const navGroups = [
   [
@@ -146,6 +148,11 @@ function Shell() {
           </button>
         </div>
         <nav>
+          <Link className="sidebar-surprise-banner" to="/dashboard/surprise-me" onClick={() => setOpen(false)}>
+          <span className="sidebar-surprise-icon"><Sparkles size={16} /></span>
+          <span className="sidebar-surprise-copy"><small>NEED AN IDEA?</small><strong>Surprise me</strong><em>Search global dishes</em></span>
+          <ArrowRight size={15} />
+        </Link>
           {navGroups.map(([label, items]) => (
             <div className="nav-group" key={label}>
               <span>{label}</span>
@@ -226,6 +233,7 @@ function Shell() {
           <Routes>
             <Route path="/" element={<Overview />} />
             <Route path="/recipe-lab/explore" element={<Explore />} />
+            <Route path="/surprise-me" element={<SurpriseMe />} />
             <Route path="/recipe-lab/recipe/:id" element={<RecipeDetails />} />
             <Route path="/recipe-lab/nutrition" element={<Nutrition />} />
             <Route path="/recipe-lab/create" element={<RecipeCreator />} />
@@ -364,7 +372,7 @@ function Overview() {
           </Link>
         </article>
         <article>
-          <span className="section-kicker">DEMO STATUS</span>
+          <span className="section-kicker">YOUR WORKSPACE</span>
           <h3>Recent activity</h3>
           <p>
             No personal activity is recorded yet. Explore a recipe or run a

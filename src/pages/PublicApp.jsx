@@ -109,6 +109,16 @@ export default function PublicApp() {
           </div>
         </section>
 
+        <section className="home-surprise-banner" aria-label="Surprise me recipe discovery">
+          <div className="home-surprise-copy">
+            <span className="section-kicker">GLOBAL FOOD SEARCH</span>
+            <h2>What should we cook today?</h2>
+            <p>Explore dishes across cuisines and ingredients, or let OMYRA choose a recipe for you.</p>
+            <Link className="button cream" to="/surprise-me">Surprise me <ArrowRight size={17} /></Link>
+          </div>
+          <img src={jollofRiceImage} alt="A bowl of jollof rice" loading="lazy" />
+        </section>
+
         <section className="trust-strip" id="about">
           <p>Built around three pillars</p>
           <div>

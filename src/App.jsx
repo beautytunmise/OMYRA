@@ -9,6 +9,7 @@ import {
 import PublicApp from "./pages/PublicApp.jsx";
 import AuthApp from "./pages/AuthApp.jsx";
 import DashboardApp from "./pages/DashboardApp.jsx";
+import SurpriseMe from "./pages/SurpriseMe.jsx";
 import AdminApp from "./pages/AdminApp.jsx";
 import {
   AboutPage,
@@ -96,6 +97,7 @@ export default function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<PublicApp />} />
+          <Route path="/surprise-me" element={<SurpriseMe />} />
           <Route path="/about" element={<AboutPage />} />
           <Route path="/features" element={<FeaturesPage />} />
           <Route path="/science" element={<SciencePage />} />
