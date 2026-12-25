@@ -477,7 +477,6 @@ function Explore() {
         ))}
       </div>
       <div className="recipe-results">
-        <span>{filtered.length} {filtered.length === 1 ? "recipe" : "recipes"}</span>
         {hasFilters && (
           <button
             type="button"

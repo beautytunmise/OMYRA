@@ -78,7 +78,6 @@ export default function SurpriseMe() {
       </section>
 
       <div className="surprise-results-heading">
-        <span>{results.length} {results.length === 1 ? "recipe" : "recipes"}</span>
         {(query || cuisine !== "All cuisines") && <button type="button" onClick={clearSearch}>Clear search</button>}
       </div>
 
